@@ -1,0 +1,2754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>NextTrade — Admin</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0ECB81">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NextTrade Admin">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<style>
+:root{
+  --green:#0ECB81;--green-dk:#0BB574;--green-lt:#E7F9F1;
+  --red:#F6465D;--red-lt:#FEF0F0;
+  --blue:#1890FF;--blue-lt:#E6F4FF;
+  --orange:#FA8C16;--orange-lt:#FFF7E6;
+  --purple:#722ED1;--purple-lt:#F3E8FF;
+  --bg:#F0F2F5;--text:#1E2329;--text2:#707A8A;--text3:#B7BDC6;--line:#EAECEF;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--text);font-size:13px;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-thumb{background:#C1C7D0;border-radius:3px;}
+.layout{display:flex;min-height:100vh;}
+.sidebar{width:230px;background:#001529;color:rgba(255,255,255,.7);flex-shrink:0;font-size:13px;
+  position:sticky;top:0;height:100vh;overflow-y:auto;}
+.logo{display:flex;align-items:center;gap:10px;padding:18px 20px;color:#fff;font-weight:700;
+  font-size:15px;border-bottom:1px solid rgba(255,255,255,.08);}
+.logo .mk{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#1890ff,#0ECB81);
+  display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:#04160f;}
+.group{padding:12px 0 4px;}
+.group-title{padding:8px 20px;font-size:11px;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.7px;}
+.item{padding:11px 20px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:.12s;
+  border-left:2px solid transparent;position:relative;}
+.item:hover{color:#fff;background:rgba(255,255,255,.05);}
+.item.on{background:#1890ff;color:#fff;border-left-color:#1890ff;}
+.item svg{flex-shrink:0;opacity:.85;}
+.item .badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;font-weight:700;}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{background:#fff;border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:14px;
+  position:sticky;top:0;z-index:50;}
+.crumb{font-size:13px;color:var(--text2);}
+.crumb b{color:var(--text);font-weight:600;}
+.topsearch{margin-left:auto;background:#F5F6F8;border-radius:8px;padding:8px 14px;display:flex;align-items:center;
+  gap:8px;font-size:13px;color:var(--text2);width:240px;}
+.topsearch input{border:none;background:transparent;outline:none;font-family:inherit;font-size:13px;
+  color:var(--text);width:100%;}
+.topicon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  color:var(--text2);cursor:pointer;position:relative;}
+.topicon:hover{background:#F5F6F8;}
+.topicon .av{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#0ECB81,#1890ff);}
+.content{padding:20px 24px;flex:1;}
+.panel{display:none;}.panel.on{display:block;}
+
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;}
+.stat{background:#fff;border-radius:8px;padding:18px 20px;display:flex;align-items:center;gap:14px;}
+.stat .ic{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.stat .ic.g{background:rgba(14,203,129,.12);color:var(--green);}
+.stat .ic.r{background:rgba(246,70,93,.12);color:var(--red);}
+.stat .ic.b{background:rgba(24,144,255,.12);color:var(--blue);}
+.stat .ic.o{background:rgba(250,140,22,.12);color:var(--orange);}
+.stat .k{font-size:12px;color:var(--text2);}
+.stat .v{font-size:22px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;
+  margin-top:2px;letter-spacing:-.5px;}
+
+.btn{font-family:inherit;font-size:13px;border-radius:6px;padding:8px 18px;cursor:pointer;
+  border:1px solid #D9D9D9;background:#fff;color:var(--text);transition:.15s;font-weight:500;
+  display:inline-flex;align-items:center;gap:6px;text-decoration:none;}
+.btn:hover{border-color:var(--blue);color:var(--blue);}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;}
+.btn.primary:hover{background:#40a9ff;color:#fff;}
+.btn.success{background:var(--green);border-color:var(--green);color:#fff;}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff;}
+.btn.sm{padding:5px 12px;font-size:12px;}
+
+.card{background:#fff;border-radius:8px;padding:20px;margin-bottom:16px;}
+.card h2{margin:0 0 6px;font-size:16px;font-weight:700;}
+.card .sub{font-size:12px;color:var(--text2);margin-bottom:16px;line-height:1.5;}
+
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px;font-weight:600;}
+.field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:8px;
+  padding:11px 14px;font-size:13px;font-family:inherit;outline:none;color:var(--text);background:#fff;
+  font-variant-numeric:tabular-nums;transition:.15s;}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,144,255,.1);}
+.field .hint{font-size:11px;color:var(--text3);margin-top:5px;line-height:1.5;}
+.field textarea{resize:vertical;min-height:60px;}
+
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:900px;}
+th{background:#FAFAFA;text-align:left;padding:11px 14px;font-weight:600;color:var(--text);
+  border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+th.right,td.right{text-align:right;}
+td{padding:12px 14px;border-bottom:1px solid #F0F0F0;color:var(--text);
+  font-variant-numeric:tabular-nums;vertical-align:middle;}
+tr:hover td{background:#FAFBFC;}
+.mono{font-family:'Courier New',monospace;font-size:11.5px;}
+
+.user-cell{display:flex;align-items:center;gap:10px;min-width:180px;}
+.user-av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#0ECB81,#1890ff);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex-shrink:0;}
+.user-info{min-width:0;}
+.user-name{font-size:13.5px;font-weight:700;line-height:1.2;}
+.user-email{font-size:11.5px;color:var(--text2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.user-uid{font-size:10.5px;color:var(--text3);margin-top:2px;font-family:'Courier New',monospace;}
+
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:4px;border:1px solid;
+  font-weight:600;line-height:1.6;}
+.tag.green{background:var(--green-lt);border-color:var(--green);color:#0a9e63;}
+.tag.blue{background:var(--blue-lt);border-color:var(--blue);color:var(--blue);}
+.tag.orange{background:var(--orange-lt);border-color:var(--orange);color:var(--orange);}
+.tag.red{background:var(--red-lt);border-color:var(--red);color:var(--red);}
+.tag.purple{background:var(--purple-lt);border-color:var(--purple);color:var(--purple);}
+.tag.gray{background:#F5F6F8;border-color:var(--line);color:var(--text2);}
+
+.warn{background:#FFF8E6;border:1px solid #FFE9A8;border-radius:8px;padding:12px 16px;
+  font-size:12.5px;color:#7A5C00;line-height:1.6;margin-bottom:16px;}
+.warn.info{background:var(--blue-lt);border-color:#91CAFF;color:#0958D9;}
+.warn.err{background:var(--red-lt);border-color:#FFA39E;color:#a8071a;}
+
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;z-index:2000;padding:20px;}
+.modal-bg.on{display:flex;}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:640px;max-height:90vh;overflow-y:auto;
+  box-shadow:0 20px 60px rgba(0,0,0,.4);}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;
+  border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2;border-radius:12px 12px 0 0;}
+.modal-head h3{margin:0;font-size:16px;font-weight:700;}
+.modal-head .x{font-size:20px;cursor:pointer;color:var(--text2);padding:0 8px;line-height:1;}
+.modal-body{padding:20px 22px;}
+.modal-foot{display:flex;gap:10px;padding:14px 22px 20px;border-top:1px solid var(--line);}
+.modal-foot .btn{flex:1;justify-content:center;padding:11px;}
+
+.ct-item{background:#F9FAFB;border-radius:8px;padding:12px 14px;margin-bottom:10px;
+  display:flex;align-items:flex-start;gap:12px;}
+.ct-item .ic{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#0ECB81,#1890ff);
+  color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700;font-size:14px;
+  background-size:cover;background-position:center;}
+.ct-item .body{flex:1;min-width:0;}
+.ct-item .trader{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.ct-item .sym{font-size:12px;font-weight:600;color:var(--text2);margin-top:2px;}
+.ct-item .msg{font-size:12px;color:var(--text2);margin-top:6px;line-height:1.5;}
+.ct-item .meta{font-size:10.5px;color:var(--text3);margin-top:6px;}
+.ct-item .parts{font-size:11px;color:var(--blue);font-weight:700;margin-top:6px;cursor:pointer;display:inline-block;}
+.ct-item .parts:hover{text-decoration:underline;}
+.ct-item .rm{color:var(--red);cursor:pointer;font-size:11px;font-weight:700;padding:2px 4px;}
+.ct-item .ed{color:var(--blue);cursor:pointer;font-size:11px;font-weight:700;padding:2px 4px;}
+.ct-item .actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+
+.code-pill{display:inline-block;font-family:'Courier New',monospace;font-weight:800;
+  letter-spacing:3px;font-size:13px;background:#1E2329;color:#fff;padding:3px 10px;border-radius:5px;}
+
+.xpub-preview{font-family:'Courier New',monospace;font-size:11.5px;line-height:2;}
+.xpub-preview .addr{color:var(--blue);font-weight:600;}
+.xpub-preview .idx{color:var(--text2);}
+
+#toast{position:fixed;bottom:30px;left:50%;transform:translate(-50%,20px);
+  background:rgba(30,35,41,.96);color:#fff;padding:12px 22px;border-radius:8px;font-size:13px;
+  opacity:0;transition:.25s;pointer-events:none;z-index:3000;border:1px solid rgba(14,203,129,.3);}
+#toast.on{opacity:1;transform:translate(-50%,0);}
+
+.login-wrap{position:fixed;inset:0;background:linear-gradient(135deg,#0B0E11,#101820);
+  display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;}
+.login-card{background:#fff;border-radius:16px;width:100%;max-width:400px;padding:32px;
+  box-shadow:0 30px 80px rgba(0,0,0,.5);}
+.login-card .lg{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-bottom:8px;color:#1E2329;}
+.login-card .lg .mk{width:34px;height:34px;border-radius:9px;
+  background:linear-gradient(135deg,#0ECB81,#1890ff);display:flex;align-items:center;
+  justify-content:center;font-size:16px;font-weight:900;color:#04160f;}
+.login-card .sub{font-size:13px;color:#707A8A;margin-bottom:24px;line-height:1.5;}
+.login-card label{display:block;font-size:12.5px;color:#1E2329;font-weight:600;margin-bottom:6px;}
+.login-card input{width:100%;border:1.5px solid #EAECEF;border-radius:10px;padding:13px 15px;
+  font-size:14px;font-family:inherit;outline:none;transition:.15s;margin-bottom:14px;}
+.login-card input:focus{border-color:#0ECB81;box-shadow:0 0 0 3px rgba(14,203,129,.12);}
+.login-card button{width:100%;height:48px;border-radius:10px;background:#0ECB81;color:#fff;
+  font-size:15px;font-weight:700;border:none;cursor:pointer;font-family:inherit;}
+.login-card button:disabled{background:#EAECEF;color:#B7BDC6;cursor:not-allowed;}
+.login-card .err{color:#F6465D;font-size:12px;margin-top:10px;display:none;}
+.login-card .err.show{display:block;}
+
+@media(max-width:1100px){.stats-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:820px){.sidebar{width:60px;}
+  .sidebar .logo span,.sidebar .group-title,.sidebar .item span:not(.badge){display:none;}
+  .sidebar .item{justify-content:center;padding:14px 0;}
+  .stats-grid{grid-template-columns:1fr;}
+  .content{padding:16px;}
+}
+
+.ct-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;}
+.ct-sum{background:#fff;border-radius:8px;padding:18px 20px;border-left:4px solid var(--green);}
+.ct-sum.comm{border-left-color:var(--red);}
+.ct-sum.user{border-left-color:var(--blue);}
+.ct-sum .k{font-size:12px;color:var(--text2);}
+.ct-sum .v{font-size:24px;font-weight:800;color:var(--text);margin-top:4px;
+  font-variant-numeric:tabular-nums;letter-spacing:-.5px;}
+.ct-sum.comm .v{color:var(--red);}
+.ct-sum.user .v{color:var(--blue);}
+@media(max-width:820px){.ct-summary{grid-template-columns:1fr;}}
+
+.calc-card{background:#fff;border-radius:8px;padding:18px 20px;margin-bottom:16px;
+  border-left:4px solid var(--purple);}
+.calc-card h3{margin:0 0 4px;font-size:15px;font-weight:700;}
+.calc-card .sub{font-size:12px;color:var(--text2);margin-bottom:14px;}
+.calc-line{display:flex;align-items:center;justify-content:space-between;
+  padding:9px 0;font-size:12.5px;border-bottom:1px dashed var(--line);}
+.calc-line:last-child{border-bottom:none;}
+.calc-line .k{color:var(--text2);}
+.calc-line .v{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;}
+.calc-line.ded .v{color:var(--red);}
+.calc-line.add .v{color:var(--green);}
+.calc-line.total{padding-top:12px;margin-top:6px;border-top:2px solid var(--line);border-bottom:none;font-size:14px;}
+.calc-line.total .v{color:var(--green);font-size:18px;font-weight:800;}
+.calc-line.locked .v{color:var(--orange);font-size:14px;font-weight:800;}
+
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+@media(max-width:900px){.chart-row{grid-template-columns:1fr;}}
+.chart-card{background:#fff;border-radius:8px;padding:20px;}
+.chart-card h3{margin:0 0 14px;font-size:14px;font-weight:700;color:var(--text);}
+.chart-card canvas{width:100%;height:180px;display:block;}
+.top-user-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F0F0F0;}
+.top-user-row:last-child{border-bottom:none;}
+.top-user-row .rank{width:24px;height:24px;border-radius:50%;background:var(--bg);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text2);}
+.top-user-row.rank-1 .rank{background:#FFD700;color:#000;}
+.top-user-row.rank-2 .rank{background:#C0C0C0;color:#000;}
+.top-user-row.rank-3 .rank{background:#CD7F32;color:#fff;}
+.top-user-row .info{flex:1;min-width:0;}
+.top-user-row .name{font-size:13px;font-weight:700;}
+.top-user-row .email{font-size:11px;color:var(--text2);}
+.top-user-row .amt{font-size:14px;font-weight:800;color:var(--green);}
+
+/* SUPPORT */
+.sup-bubble{max-width:80%;padding:11px 14px;border-radius:14px;font-size:13.5px;line-height:1.5;margin-bottom:10px;word-wrap:break-word;}
+.sup-bubble.user{margin-left:auto;background:#0ECB81;color:#fff;border-bottom-right-radius:4px;}
+.sup-bubble.admin{background:#F0F2F5;color:#1E2329;border-bottom-left-radius:4px;}
+.sup-bubble .meta{font-size:10.5px;opacity:.75;margin-top:6px;}
+.sup-thread-box{max-height:60vh;overflow-y:auto;padding:4px 2px;margin-bottom:14px;}
+.sup-reply-row{display:flex;gap:8px;align-items:stretch;}
+.sup-reply-row textarea{flex:1;min-height:80px;border:1.5px solid var(--line);border-radius:10px;
+  padding:12px 14px;font-family:inherit;font-size:13.5px;outline:none;resize:vertical;}
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="loginWrap">
+  <div class="login-card">
+    <div class="lg"><div class="mk">N</div>NextTrade Admin</div>
+    <div class="sub">Sign in with your admin account to manage the platform.</div>
+    <label>Email</label>
+    <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="username">
+    <label>Password</label>
+    <input id="loginPassword" type="password" placeholder="••••••••" autocomplete="current-password">
+    <button id="loginBtn" onclick="doLogin()">Sign In</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<div class="layout" id="appLayout" style="display:none;">
+
+<aside class="sidebar">
+  <div class="logo"><div class="mk">N</div><span>NextTrade Admin</span></div>
+
+  <div class="group">
+    <div class="item on" data-panel="dashboard">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1v-9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>Dashboard</span>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="group-title">Wallet System</div>
+    <div class="item" data-panel="xpubs">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 6h16v4H4zM4 14h16v4H4z" stroke="currentColor" stroke-width="1.8"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/></svg>
+      <span>XPUB Config</span>
+    </div>
+    <div class="item" data-panel="userwallets">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M2 20c1.2-3.5 4-5.2 7-5.2s5.8 1.7 7 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>User Wallets</span>
+      <span class="badge" id="userWalletsBadge">0</span>
+    </div>
+    <div class="item" data-panel="kyc">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span>KYC Queue</span>
+      <span class="badge" id="kycBadge">0</span>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="group-title">Transactions</div>
+    <div class="item" data-panel="deposits">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 4v12M7 11l5 5 5-5M4 20h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Deposits</span>
+      <span class="badge" id="depositsBadge">0</span>
+    </div>
+    <div class="item" data-panel="withdrawals">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 20V8M7 13l5-5 5 5M4 4h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Withdrawals</span>
+      <span class="badge" id="withdrawalsBadge">0</span>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="group-title">Trading</div>
+    <div class="item" data-panel="copytrade">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 10a6 6 0 1112 0v4l1.5 2.5h-15L6 14v-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>Copy Trade Signals</span>
+      <span class="badge" id="ctBadge">0</span>
+    </div>
+    <div class="item" data-panel="copytrades">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="19" cy="18" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span>Copy Trades</span>
+      <span class="badge" id="copytradesBadge">0</span>
+    </div>
+    <div class="item" data-panel="userprofits">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 19V9M9 19V5M14 19v-7M19 19V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6" opacity=".3"/></svg>
+      <span>User Profits</span>
+    </div>
+    <div class="item" data-panel="banners">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span>Home Banners</span>
+      <span class="badge" id="bannersBadge">0</span>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="group-title">System</div>
+    <div class="item" data-panel="users">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M2 20c1.2-3.5 4-5.2 7-5.2s5.8 1.7 7 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 11v6M13 14h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>User Levels</span>
+    </div>
+    <div class="item" data-panel="support">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>Support</span>
+      <span class="badge" id="supportBadge">0</span>
+    </div>
+    <div class="item" data-panel="stats">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 19V9M9 19V5M14 19v-7M19 19V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>App Stats</span>
+    </div>
+    <div class="item" data-panel="settings">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Settings</span>
+    </div>
+  </div>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <div class="crumb" id="crumb">Dashboard</div>
+    <div class="topsearch">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="#707A8A" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="#707A8A" stroke-width="2" stroke-linecap="round"/></svg>
+      <input placeholder="Search users..." id="topSearch" oninput="filterUserWallets(this.value)">
+    </div>
+    <div class="topicon" title="Refresh" onclick="location.reload()">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <div class="topicon" title="Sign out" onclick="doLogout()" style="margin-left:4px;">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M15 12H3M7 8l-4 4 4 4M12 3h7a2 2 0 012 2v14a2 2 0 01-2 2h-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="topicon"><div class="av"></div></div>
+  </div>
+
+  <div class="content">
+
+    <div class="panel on" id="panel-dashboard">
+      <div class="warn info">
+        <b>Supabase connected.</b> Signals, participants, profits, user profiles, deposits, withdrawals, and home banners are stored in the cloud.
+      </div>
+      <div style="margin-bottom:14px;">
+        <span class="tag gray" id="founderBadge" style="display:none;">—</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat"><div class="ic g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="2"/><path d="M5 20c1.2-3.5 4-5.2 7-5.2s5.8 1.7 7 5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div><div class="k">Total Users</div><div class="v" id="stat-users">0</div></div></div>
+        <div class="stat"><div class="ic b"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 10a6 6 0 1112 0v4l1.5 2.5h-15L6 14v-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div><div><div class="k">Active Signals</div><div class="v" id="stat-signals">0</div></div></div>
+        <div class="stat"><div class="ic o"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 12h16M14 8l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="k">Pending Deposits</div><div class="v" id="stat-pending-deposits">0</div></div></div>
+        <div class="stat"><div class="ic r"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="k">Pending Withdrawals</div><div class="v" id="stat-pending-withdrawals">0</div></div></div>
+      </div>
+
+      <div class="chart-row">
+        <div class="chart-card">
+          <h3>📈 7-Day Signups</h3>
+          <canvas id="chartSignups"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>💰 Deposit vs Withdrawal (last 7 days)</h3>
+          <canvas id="chartDepWd"></canvas>
+        </div>
+      </div>
+      <div class="chart-row">
+        <div class="chart-card">
+          <h3>🏆 Top 5 Users by Profit</h3>
+          <div id="topUsersList"></div>
+        </div>
+        <div class="chart-card">
+          <h3>📊 Platform Overview</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;padding-top:6px;">
+            <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0F0F0;">
+              <span style="font-size:12.5px;color:var(--text2);">Total Platform AUM</span>
+              <span style="font-size:15px;font-weight:800;color:var(--blue);" id="statAum">$0.00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0F0F0;">
+              <span style="font-size:12.5px;color:var(--text2);">Total Commission Earned</span>
+              <span style="font-size:15px;font-weight:800;color:var(--red);" id="statCommission">$0.00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0F0F0;">
+              <span style="font-size:12.5px;color:var(--text2);">Total Paid to Users</span>
+              <span style="font-size:15px;font-weight:800;color:var(--green);" id="statPaid">$0.00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0F0F0;">
+              <span style="font-size:12.5px;color:var(--text2);">Active Copy Trades</span>
+              <span style="font-size:15px;font-weight:800;" id="statActiveCopies">0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:10px 0;">
+              <span style="font-size:12.5px;color:var(--text2);">Total Deposited (approved)</span>
+              <span style="font-size:15px;font-weight:800;" id="statTotalDeposited">$0.00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Connected Account</h2>
+        <div class="sub">You are signed in as the admin.</div>
+        <div style="font-size:14px;font-weight:700;" id="adminEmailDisplay">—</div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-xpubs">
+      <div class="warn"><b>Security:</b> This XPUB generates every user's deposit address. It cannot spend funds. Only you (the admin email) can read or write it.</div>
+      <div class="card">
+        <h2>ETH Account XPUB</h2>
+        <div class="sub">Paste the "Account Extended Public Key" from Ian Coleman's BIP39 tool. Coin = <b>ETH - Ethereum</b>, Derivation Path = <b>BIP44</b>.</div>
+        <div class="field">
+          <label>XPUB</label>
+          <textarea id="xpubInput" rows="3" style="font-family:'Courier New',monospace;font-size:11.5px;" placeholder="xpub6..."></textarea>
+          <div class="hint">Should start with <code>xpub6</code>.</div>
+        </div>
+        <button class="btn primary" onclick="saveXpub()">Save XPUB</button>
+        <button class="btn" onclick="testDerivation()" style="margin-left:10px;">Test Derivation</button>
+        <button class="btn danger" onclick="clearXpub()" style="margin-left:10px;">Clear XPUB</button>
+        <div id="xpubStatus" style="font-size:12.5px;color:var(--text2);margin-top:14px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Manual Deposit Wallet Override</h2>
+        <div class="sub">
+          When set, <b>every user</b> sees this address on the Deposit screen instead of their
+          own XPUB-derived address. Leave blank and click Clear Override to return to
+          per-user derived addresses.
+        </div>
+        <div class="warn">
+          <b>Warning:</b> this address receives <b>all</b> user deposits. Make sure you control
+          the private key. Funds are not attributable to individual users on-chain — reconcile
+          manually against the amount + timestamp in the Deposits panel.
+        </div>
+        <div class="field">
+          <label>Override address (ERC20 / ETH)</label>
+          <input id="manualDepositInput" type="text"
+            style="font-family:'Courier New',monospace;font-size:12.5px;"
+            placeholder="0x…">
+          <div class="hint">Validated with ethers.js (checksum enforced).</div>
+        </div>
+        <button class="btn primary" onclick="saveManualDepositAddress()">Save Override</button>
+        <button class="btn danger" onclick="clearManualDepositAddress()" style="margin-left:10px;">Clear Override</button>
+        <div id="manualDepositStatus" style="font-size:12.5px;color:var(--text2);margin-top:14px;"></div>
+      </div>
+
+      <div class="card" id="derivationTestCard" style="display:none;">
+        <h2>Derivation Test</h2>
+        <div class="sub">First five addresses generated from your XPUB.</div>
+        <div id="derivationPreview" class="xpub-preview"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-userwallets">
+      <div class="card">
+        <h2>User Wallets <span class="tag blue" id="uwCount">0 users</span></h2>
+        <div class="sub">Wallet addresses derived from your XPUB at each user's index.</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
+          <button class="btn primary" onclick="assignMissingAddresses()">Assign Addresses to Pending Users</button>
+          <span id="pendingAddressCount" style="font-size:12.5px;color:var(--text2);"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Index</th><th>Deposit Address</th><th>KYC Status</th><th>Joined</th></tr></thead>
+            <tbody id="userWalletsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-kyc">
+      <div class="card">
+        <h2>KYC Submissions</h2>
+        <div class="sub">Users who submitted identity verification. Click <b>View documents</b> to see uploaded ID and selfie.</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+          <button class="btn sm primary" id="kycFilterAll" onclick="setKycFilter('all')">All</button>
+          <button class="btn sm" id="kycFilterPending" onclick="setKycFilter('pending')">Pending</button>
+          <button class="btn sm" id="kycFilterVerified" onclick="setKycFilter('verified')">Verified</button>
+          <button class="btn sm" id="kycFilterRejected" onclick="setKycFilter('rejected')">Rejected</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Status</th><th class="right">Documents</th><th class="right">Actions</th></tr></thead>
+            <tbody id="kycTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+        <div class="panel" id="panel-deposits">
+      <div id="depOverrideBanner" class="warn" style="display:none;">
+        <b>Manual override active.</b> All deposits below were sent to
+        <span id="depOverrideAddr" style="font-family:monospace;"></span> — reconcile manually.
+      </div>
+      <div class="card">
+        <h2>Pending Deposits <span class="tag orange" id="pendingDepCount">0</span></h2>
+        <div class="sub">Users who submitted a deposit request. Verify the USDT has arrived on-chain, then approve to credit their balance.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th class="right">Amount (USDT)</th><th>Network</th><th>Deposit Address</th><th>Submitted</th><th class="right">Actions</th></tr></thead>
+            <tbody id="depositsPendingTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>All Deposits</h2>
+        <div class="sub">Complete history of every deposit request.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th class="right">Amount</th><th>Network</th><th>Deposit Address</th><th>Status</th><th>Submitted</th><th>Approved</th></tr></thead>
+            <tbody id="depositsAllTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-withdrawals">
+      <div class="card">
+        <h2>Pending Withdrawals <span class="tag orange" id="pendingWdCount">0</span></h2>
+        <div class="sub">Users who requested a withdrawal. Balance was already deducted at request time. Send USDT to the address, then approve.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th class="right">Amount</th><th>Address</th><th>Submitted</th><th class="right">Actions</th></tr></thead>
+            <tbody id="withdrawalsPendingTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>All Withdrawals</h2>
+        <div class="sub">Complete history of every withdrawal request.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th class="right">Amount</th><th>Address</th><th>Status</th><th>Submitted</th><th>Approved</th></tr></thead>
+            <tbody id="withdrawalsAllTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-copytrade">
+      <div class="card">
+        <h2>Post Copy Trade Signal</h2>
+        <div class="sub">Users see this as an analyst card on their Copy Trading screen.</div>
+
+        <div class="field">
+          <label>Analyst photo</label>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div id="ctPhotoPreview" style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#0ECB81,#1890ff);
+              display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:22px;flex-shrink:0;
+              background-size:cover;background-position:center;">?</div>
+            <div style="flex:1;min-width:0;">
+              <input type="file" id="ctPhotoFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="uploadAnalystPhoto(this)">
+              <button type="button" class="btn primary" onclick="document.getElementById('ctPhotoFile').click()">Upload photo</button>
+              <button type="button" class="btn" onclick="clearAnalystPhoto()" id="ctPhotoClear" style="margin-left:6px;display:none;">Remove</button>
+              <div class="hint" style="margin-top:6px;">PNG / JPG / WebP, max 2 MB. Square works best.</div>
+            </div>
+          </div>
+          <input type="hidden" id="ctPhotoUrl" value="">
+        </div>
+
+        <div class="field"><label>Analyst / Trader name</label><input id="ctTrader" type="text" value="Michael Langford"></div>
+        <div class="field"><label>Role / Title</label><input id="ctRole" type="text" value="Senior Analyst"></div>
+
+        <div class="field">
+          <label>Instrument</label>
+          <select id="ctSymbol">
+            <optgroup label="US Stocks">
+              <option value="AAPL">AAPL — Apple Inc.</option>
+              <option value="MSFT">MSFT — Microsoft Corp.</option>
+              <option value="GOOGL">GOOGL — Alphabet Inc.</option>
+              <option value="AMZN">AMZN — Amazon.com Inc.</option>
+              <option value="TSLA">TSLA — Tesla Inc.</option>
+              <option value="NVDA">NVDA — NVIDIA Corp.</option>
+              <option value="META">META — Meta Platforms</option>
+              <option value="NFLX">NFLX — Netflix Inc.</option>
+              <option value="AMD">AMD — Advanced Micro Devices</option>
+              <option value="INTC">INTC — Intel Corp.</option>
+            </optgroup>
+            <optgroup label="UK Stocks (LSE)">
+              <option value="HSBA">HSBA — HSBC Holdings</option>
+              <option value="BP">BP — BP plc</option>
+              <option value="SHEL">SHEL — Shell plc</option>
+              <option value="AZN">AZN — AstraZeneca plc</option>
+              <option value="ULVR">ULVR — Unilever plc</option>
+              <option value="GSK">GSK — GSK plc</option>
+              <option value="RIO">RIO — Rio Tinto plc</option>
+              <option value="BARC">BARC — Barclays plc</option>
+              <option value="LLOY">LLOY — Lloyds Banking Group</option>
+              <option value="VOD">VOD — Vodafone Group</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Signal Code (4 digits)</label>
+          <input id="ctCode" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 7733" style="font-family:'Courier New',monospace;font-size:18px;letter-spacing:6px;font-weight:800;">
+        </div>
+
+        <div class="field"><label>Message shown to users</label><textarea id="ctMessage" rows="3"></textarea></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+          <div class="field"><label>Suggested amount (USD)</label><input id="ctAmount" value="100"></div>
+          <div class="field"><label>Suggested SL %</label><input id="ctSl" value="2"></div>
+          <div class="field"><label>Suggested TP %</label><input id="ctTp" value="4"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="field"><label>1-Day Return Rate %</label><input id="ctDay" value="1.5"></div>
+          <div class="field"><label>7-Day Return Rate %</label><input id="ctWeek" value="10.5"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="field"><label>30D PnL (USD)</label><input id="ctPnl" value="3277.10"></div>
+          <div class="field"><label>30D ROI %</label><input id="ctRoi" value="16.98"></div>
+        </div>
+
+        <div class="field"><label>Followers display</label><input id="ctFollowers" value="32/300"></div>
+        <div class="field"><label>Expires in (minutes)</label><input id="ctExpiry" type="text" inputmode="numeric" value="30"></div>
+
+        <button class="btn primary" onclick="pushCopyTrade()">Post Signal</button>
+        <button class="btn" onclick="clearExpiredSignals()" style="margin-left:10px;">Clear Expired</button>
+      </div>
+
+      <div class="card">
+        <h2>Active Signals <span class="tag purple" id="ctCount">0</span></h2>
+        <div class="sub">Signals currently visible on users' Copy Trading screens. Click <b>EDIT</b> to modify any field.</div>
+        <div id="ctList"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-copytrades">
+      <div class="warn info">
+        <b>Copy Trade lifecycle.</b> Every user position opens for 60 seconds, then closes automatically.
+        Gross profit = 1.5% of invested. Commission (25%) = platform's cut. Net profit = user's cut.
+      </div>
+
+      <div class="ct-summary">
+        <div class="ct-sum">
+          <div class="k">Total Gross Profit</div>
+          <div class="v" id="ctSumGross">$0.00</div>
+        </div>
+        <div class="ct-sum comm">
+          <div class="k">Partner Commission (25%)</div>
+          <div class="v" id="ctSumComm">$0.00</div>
+        </div>
+        <div class="ct-sum user">
+          <div class="k">Total Paid to Users</div>
+          <div class="v" id="ctSumNet">$0.00</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Open Positions <span class="tag orange" id="ctOpenCount">0</span></h2>
+        <div class="sub">Positions currently running. They auto-close 60 seconds after opening.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th><th>Analyst</th><th>Coin</th>
+                <th class="right">Invested</th><th>Opened</th><th>Closes in</th>
+              </tr>
+            </thead>
+            <tbody id="ctOpenTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Closed Trades <span class="tag green" id="ctClosedCount">0</span></h2>
+        <div class="sub">Complete history with gross / commission / net breakdown.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th><th>Analyst</th><th>Coin</th>
+                <th class="right">Invested</th><th class="right">Gross profit</th>
+                <th class="right">Commission (25%)</th><th class="right">User profit</th><th>Closed at</th>
+              </tr>
+            </thead>
+            <tbody id="ctClosedTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+        <div class="panel" id="panel-userprofits">
+      <div class="warn info">
+        <b>Per-user profit ledger.</b> Full breakdown of every user's investment, profit, commission, and withdrawable amount.
+      </div>
+
+      <div class="card">
+        <h2>User Profit Summary <span class="tag purple" id="upCount">0</span></h2>
+        <div class="sub">Every user, ranked by lifetime profit.</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
+          <input id="upSearch" placeholder="Search by username, email, or UID..." oninput="renderUserProfits()"
+            style="flex:1;min-width:220px;border:1.5px solid var(--line);border-radius:8px;padding:10px 14px;font-family:inherit;font-size:13px;">
+          <button class="btn sm" onclick="exportUserProfitsCSV()">Export CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th class="right">Total Invested</th><th class="right">Total Profit</th>
+                <th class="right">Commission Paid</th><th class="right">Withdrawn</th>
+                <th class="right">Balance</th><th class="right">Withdrawable</th>
+                <th>Status</th><th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="upTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Recent Profit Entries <span class="tag green" id="uplCount">0</span></h2>
+        <div class="sub">Every profit credited to any user, from the profit ledger.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th><th>Source</th><th>Analyst / Pair</th>
+                <th class="right">Gross</th><th class="right">Commission</th>
+                <th class="right">Net to User</th><th>When</th>
+              </tr>
+            </thead>
+            <tbody id="uplTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-banners">
+      <div class="card">
+        <h2>Upload Home Banner</h2>
+        <div class="sub">Banners appear in a continuous auto-sliding carousel on the app's Home screen (below the Welcome card). Recommended: 1200×600 for wide banners, or portrait images for documents.</div>
+
+        <div class="field">
+          <label>Banner image</label>
+          <div style="display:flex;align-items:flex-start;gap:14px;">
+            <div id="bannerPreview" style="width:140px;height:90px;border-radius:8px;background:#F5F6F8;border:1px dashed #D9D9D9;
+              display:flex;align-items:center;justify-content:center;font-size:11px;color:#707A8A;flex-shrink:0;
+              background-size:contain;background-position:center;background-repeat:no-repeat;">Preview</div>
+            <div style="flex:1;min-width:0;">
+              <input type="file" id="bannerFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="uploadBannerPhoto(this)">
+              <button type="button" class="btn primary" onclick="document.getElementById('bannerFile').click()">Upload image</button>
+              <button type="button" class="btn" onclick="clearBannerPhoto()" id="bannerClear" style="margin-left:6px;display:none;">Remove</button>
+              <div class="hint" style="margin-top:6px;">PNG / JPG / WebP, max 5 MB.</div>
+            </div>
+          </div>
+          <input type="hidden" id="bannerImageUrl" value="">
+        </div>
+
+        <div class="field"><label>Title (optional, shown on the slide)</label><input id="bannerTitleInput" placeholder="e.g. NEXTTRADE GLOBAL LLC — Colorado registered"></div>
+        <div class="field"><label>Sort order (lower = appears first)</label><input id="bannerOrder" value="0"></div>
+
+        <button class="btn primary" onclick="pushBanner()">Add Banner</button>
+      </div>
+
+      <div class="card">
+        <h2>Active Banners <span class="tag purple" id="bannerCount">0</span></h2>
+        <div class="sub">These are what users see sliding on the Home screen. Toggle off to hide without deleting.</div>
+        <div id="bannerList"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-users">
+      <div class="card">
+        <h2>User Levels & Referrals</h2>
+        <div class="sub">Levels are based on number of successful referrals. L1 = 0-2, L2 = 3-9, L3 = 10-24, L4 = 25-49, L5 = 50+. Override manually below.</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
+          <input id="usrSearch" placeholder="Search username / email / UID" oninput="renderUserLevels()"
+            style="flex:1;min-width:220px;border:1.5px solid var(--line);border-radius:8px;padding:10px 14px;font-family:inherit;font-size:13px;">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th><th>Referral Code</th><th class="right">Referrals</th>
+                <th class="right">Level</th><th class="right">Referred By</th><th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usrLevelTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-support">
+      <div class="warn info">
+        <b>Support Tickets.</b> Every user message appears here. Reply, then mark the ticket resolved when done.
+      </div>
+
+      <div class="card">
+        <h2>Support Tickets <span class="tag purple" id="supCount">0</span></h2>
+        <div class="sub">Click any ticket to view the full thread and reply.</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+          <button class="btn sm primary" id="supFilterAll" onclick="setSupFilter('all')">All</button>
+          <button class="btn sm" id="supFilterOpen" onclick="setSupFilter('open')">Open</button>
+          <button class="btn sm" id="supFilterPending" onclick="setSupFilter('pending')">Pending</button>
+          <button class="btn sm" id="supFilterResolved" onclick="setSupFilter('resolved')">Resolved</button>
+          <button class="btn sm" id="supFilterClosed" onclick="setSupFilter('closed')">Closed</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th><th>Subject</th><th>Status</th><th>Last reply</th><th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="supTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-stats">
+      <div class="warn info">
+        These are the four stat numbers shown at the top of the <b>Copy Trading</b> screen in the app. Edit and save to update them live for all users.
+      </div>
+      <div class="card">
+        <h2>App Stats</h2>
+        <div class="sub">Values are stored in the <code>config</code> table under the key <code>app_stats</code>.</div>
+        <div class="field"><label>Total Profit and Loss (USD)</label><input id="stTotalPnl" value="0.00"></div>
+        <div class="field"><label>Partner Commission (USD)</label><input id="stPartner" value="0.00"></div>
+        <div class="field"><label>Today's Profit and Loss (USD)</label><input id="stTodayPnl" value="0.00"></div>
+        <div class="field"><label>Keep the bottom position (USD)</label><input id="stBottom" value="0.00"></div>
+        <button class="btn primary" onclick="saveAppStats()">Save Stats</button>
+        <button class="btn" onclick="loadAppStatsAdmin()" style="margin-left:10px;">Reload</button>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-settings">
+      <div class="card">
+        <h2>System Settings</h2>
+        <div class="sub">Configuration lives in <code>supabase-config.js</code>.</div>
+        <div class="warn info"><b>Signed in as:</b> <span id="settingsEmail">—</span></div>
+        <button class="btn danger" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modalTitle">Title</h3><div class="x" onclick="closeModal()">✕</div></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+const cfg = window.NT_CONFIG || {};
+const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+const LOCK_TIER1_PCT = 0.40;
+const LOCK_TIER2_PCT = 0.70;
+const LOCK_TIER1_DAYS = 45;
+const LOCK_TIER2_DAYS = 90;
+
+let adminUser = null;
+let signals = [];
+let participantsBySignal = {};
+let realtimeChannel = null;
+let banners = [];
+let deposits = [];
+let withdrawals = [];
+let kycFilter = 'all';
+
+let copyTrades = [];
+let copyProfits = [];
+let ctTickTimer = null;
+
+let profitLedger = [];
+
+let supTickets = [];
+let supFilter = 'all';
+
+let manualDepositAddress = '';
+
+/* AUTH */
+async function doLogin(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('loginBtn');
+  const err = document.getElementById('loginErr');
+  err.classList.remove('show');
+  if(!email || !password){ err.textContent = 'Enter email and password'; err.classList.add('show'); return; }
+  btn.disabled = true; btn.textContent = 'Signing in...';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  btn.disabled = false; btn.textContent = 'Sign In';
+  if(error){ err.textContent = error.message; err.classList.add('show'); return; }
+  if(data.user.email !== cfg.ADMIN_EMAIL){
+    err.textContent = 'This account is not the admin account.';
+    err.classList.add('show');
+    await sb.auth.signOut();
+    return;
+  }
+  adminUser = data.user;
+  showApp();
+}
+async function doLogout(){
+  await sb.auth.signOut();
+  adminUser = null;
+  if(realtimeChannel){ sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+  if(ctTickTimer){ clearInterval(ctTickTimer); ctTickTimer = null; }
+  document.getElementById('appLayout').style.display = 'none';
+  document.getElementById('loginWrap').style.display = 'flex';
+}
+function showApp(){
+  document.getElementById('loginWrap').style.display = 'none';
+  document.getElementById('appLayout').style.display = 'flex';
+  document.getElementById('adminEmailDisplay').textContent = adminUser.email;
+  document.getElementById('settingsEmail').textContent = adminUser.email;
+  refreshAll();
+  loadXpubPanel();
+  loadManualDepositPanel();
+  loadAppStatsAdmin();
+  loadBanners();
+  loadDeposits();
+  loadWithdrawals();
+  loadCopyTrades();
+  loadUserProfits();
+  loadSupportTickets();
+  subscribeRealtime();
+}
+
+/* NAV */
+const PANEL_TITLES = {
+  dashboard:'Dashboard', xpubs:'XPUB Config', userwallets:'User Wallets',
+  kyc:'KYC Queue', deposits:'Deposits', withdrawals:'Withdrawals',
+  copytrade:'Copy Trade Signals', copytrades:'Copy Trades',
+  userprofits:'User Profits', banners:'Home Banners',
+  users:'User Levels',
+  support:'Support', stats:'App Stats', settings:'Settings'
+};
+document.querySelectorAll('.item').forEach(it => {
+  it.addEventListener('click', () => { if(it.dataset.panel) navTo(it.dataset.panel); });
+});
+function navTo(panel){
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('on'));
+  const el = document.getElementById('panel-' + panel);
+  if(el) el.classList.add('on');
+  document.querySelectorAll('.item').forEach(i => i.classList.toggle('on', i.dataset.panel === panel));
+  document.getElementById('crumb').innerHTML = 'Dashboard / <b>' + (PANEL_TITLES[panel] || panel) + '</b>';
+  window.scrollTo({top:0});
+  if(panel === 'xpubs'){ loadXpubPanel(); loadManualDepositPanel(); }
+  if(panel === 'userwallets') renderUserWallets();
+  if(panel === 'kyc') renderKyc();
+  if(panel === 'deposits') loadDeposits();
+  if(panel === 'withdrawals') loadWithdrawals();
+  if(panel === 'copytrade') renderCopyTradePanel();
+  if(panel === 'copytrades') loadCopyTrades();
+  if(panel === 'userprofits') loadUserProfits();
+  if(panel === 'banners') loadBanners();
+  if(panel === 'users') renderUserLevels();
+  if(panel === 'support') loadSupportTickets();
+  if(panel === 'stats') loadAppStatsAdmin();
+  if(panel === 'dashboard') renderDashboardCharts();
+}
+
+/* DATA */
+async function refreshAll(){
+  await Promise.all([loadSignals(), loadParticipants(), loadUsers(), loadDeposits(), loadWithdrawals()]);
+  updateStats();
+  renderCopyTradePanel();
+  renderUserWallets();
+  renderKyc();
+  loadBanners();
+  renderDashboardCharts();
+}
+async function loadSignals(){
+  const { data, error } = await sb.from('signals').select('*').order('created_at', { ascending: false }).limit(50);
+  if(error){ signals = []; return; }
+  signals = data || [];
+}
+async function loadParticipants(){
+  const { data, error } = await sb.from('participants').select('signal_id, username, uid, amount_usdt, mode, created_at').order('created_at', { ascending: false }).limit(1000);
+  if(error){ participantsBySignal = {}; return; }
+  participantsBySignal = {};
+  (data || []).forEach(p => {
+    if(!participantsBySignal[p.signal_id]) participantsBySignal[p.signal_id] = [];
+    participantsBySignal[p.signal_id].push(p);
+  });
+}
+let allUsers = [];
+async function loadUsers(){
+  const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(500);
+  if(error){ allUsers = []; return; }
+  allUsers = data || [];
+  try {
+    const { data: commData } = await sb.from('copy_profits').select('user_id, commission').limit(5000);
+    const commMap = {};
+    (commData || []).forEach(c => {
+      commMap[c.user_id] = (commMap[c.user_id] || 0) + Number(c.commission || 0);
+    });
+    allUsers.forEach(u => { u.total_commission = commMap[u.id] || u.total_commission || 0; });
+  } catch(e){}
+  document.getElementById('userWalletsBadge').textContent = allUsers.length;
+  document.getElementById('stat-users').textContent = allUsers.length;
+  refreshFounderBadge();
+}
+
+async function refreshFounderBadge(){
+  const el = document.getElementById('founderBadge');
+  if(!el) return;
+  try {
+    const { data } = await sb.rpc('nt_profile_count');
+    const count = Number(data || 0);
+    const left = Math.max(0, 5 - count);
+    el.style.display = 'inline-block';
+    if(left > 0){
+      el.className = 'tag green';
+      el.textContent = `Founders: ${left} slot${left === 1 ? '' : 's'} left`;
+    } else {
+      el.className = 'tag gray';
+      el.textContent = 'Founder window closed';
+    }
+  } catch(e){ /* silent */ }
+}
+
+async function updateStats(){
+  const now = Date.now();
+  const active = signals.filter(s => !s.expires_at || new Date(s.expires_at).getTime() > now);
+  document.getElementById('stat-signals').textContent = active.length;
+  document.getElementById('ctBadge').textContent = active.length;
+  document.getElementById('ctCount').textContent = active.length;
+  const pendingDeps = deposits.filter(d => d.status === 'pending').length;
+  const pendingWds = withdrawals.filter(w => w.status === 'pending').length;
+  document.getElementById('stat-pending-deposits').textContent = pendingDeps;
+  document.getElementById('stat-pending-withdrawals').textContent = pendingWds;
+}
+
+function subscribeRealtime(){
+  if(realtimeChannel) sb.removeChannel(realtimeChannel);
+  realtimeChannel = sb.channel('admin-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'signals' }, () => {
+      loadSignals().then(() => { updateStats(); renderCopyTradePanel(); });
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, () => {
+      loadParticipants().then(() => { updateStats(); renderCopyTradePanel(); });
+      loadCopyTrades();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'copy_profits' }, () => {
+      loadCopyTrades();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profit_ledger' }, () => {
+      loadUserProfits();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+      loadUsers().then(() => { renderUserWallets(); renderKyc(); renderUserProfits(); renderDashboardCharts(); renderUserLevels(); });
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'banners' }, () => {
+      loadBanners();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'deposits' }, () => {
+      loadDeposits();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'withdrawals' }, () => {
+      loadWithdrawals();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, () => {
+      loadSupportTickets();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'support_messages' }, () => {
+      loadSupportTickets();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'config' }, (payload) => {
+      const key = (payload.new && payload.new.key) || (payload.old && payload.old.key);
+      if(key === 'manual_deposit_address'){
+        manualDepositAddress = (payload.new && payload.new.value) ? payload.new.value : '';
+        loadManualDepositPanel();
+        renderDeposits();
+      }
+    })
+    .subscribe();
+}
+
+/* ANALYTICS DASHBOARD */
+async function renderDashboardCharts(){
+  const days = [];
+  for(let i = 6; i >= 0; i--){
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    d.setHours(0,0,0,0);
+    days.push(d);
+  }
+  const signups = days.map(day => {
+    const next = new Date(day); next.setDate(next.getDate() + 1);
+    return allUsers.filter(u => {
+      if(!u.created_at) return false;
+      const cd = new Date(u.created_at);
+      return cd >= day && cd < next;
+    }).length;
+  });
+  drawBarChart('chartSignups', days.map(d => d.toLocaleDateString('en-US',{weekday:'short'})), signups, '#1890FF');
+
+  const depArr = days.map(day => {
+    const next = new Date(day); next.setDate(next.getDate() + 1);
+    return deposits.filter(d => d.status === 'approved' && d.approved_at && new Date(d.approved_at) >= day && new Date(d.approved_at) < next)
+      .reduce((s, d) => s + Number(d.amount || 0), 0);
+  });
+  const wdArr = days.map(day => {
+    const next = new Date(day); next.setDate(next.getDate() + 1);
+    return withdrawals.filter(w => w.status === 'approved' && w.approved_at && new Date(w.approved_at) >= day && new Date(w.approved_at) < next)
+      .reduce((s, w) => s + Number(w.amount || 0), 0);
+  });
+  drawDualBarChart('chartDepWd', days.map(d => d.toLocaleDateString('en-US',{weekday:'short'})), depArr, wdArr);
+
+  const top5 = allUsers.slice().sort((a,b) => Number(b.total_profit || 0) - Number(a.total_profit || 0)).slice(0, 5);
+  const topEl = document.getElementById('topUsersList');
+  if(topEl){
+    if(!top5.length){
+      topEl.innerHTML = '<div style="text-align:center;color:var(--text3);padding:30px;font-size:12.5px;">No profit data yet.</div>';
+    } else {
+      topEl.innerHTML = top5.map((u, i) => `
+        <div class="top-user-row rank-${i+1}">
+          <div class="rank">${i+1}</div>
+          <div class="info">
+            <div class="name">${u.username || '—'}</div>
+            <div class="email">${u.email || ''}</div>
+          </div>
+          <div class="amt">+$${Number(u.total_profit || 0).toFixed(2)}</div>
+        </div>`).join('');
+    }
+  }
+
+  const aum = allUsers.reduce((s, u) => s + Number(u.balance || 0), 0);
+  const commission = copyProfits.reduce((s, c) => s + Number(c.commission || 0), 0);
+  const paid = copyProfits.reduce((s, c) => s + Number(c.net_profit || c.profit || 0), 0);
+  const activeCopies = copyTrades.filter(t => t.status === 'open').length;
+  const totalDeposited = deposits.filter(d => d.status === 'approved').reduce((s, d) => s + Number(d.amount || 0), 0);
+
+  const e1 = document.getElementById('statAum'); if(e1) e1.textContent = '$' + aum.toFixed(2);
+  const e2 = document.getElementById('statCommission'); if(e2) e2.textContent = '$' + commission.toFixed(2);
+  const e3 = document.getElementById('statPaid'); if(e3) e3.textContent = '$' + paid.toFixed(2);
+  const e4 = document.getElementById('statActiveCopies'); if(e4) e4.textContent = activeCopies;
+  const e5 = document.getElementById('statTotalDeposited'); if(e5) e5.textContent = '$' + totalDeposited.toFixed(2);
+}
+
+function drawBarChart(canvasId, labels, values, color){
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 300, h = 180;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const max = Math.max(...values, 1);
+  const padL = 34, padR = 10, padT = 14, padB = 28;
+  const chartW = w - padL - padR;
+  const chartH = h - padT - padB;
+  const gap = chartW / values.length;
+  const barW = Math.max(6, gap * 0.55);
+
+  ctx.font = '10px -apple-system, sans-serif';
+  ctx.strokeStyle = '#F0F0F0'; ctx.fillStyle = '#B7BDC6'; ctx.lineWidth = 1;
+  for(let i = 0; i <= 4; i++){
+    const y = padT + (chartH / 4) * i;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + chartW, y); ctx.stroke();
+    const v = Math.round(max - (max / 4) * i);
+    ctx.fillText(String(v), 6, y + 3);
+  }
+
+  values.forEach((v, i) => {
+    const x = padL + gap * i + (gap - barW) / 2;
+    const bh = (v / max) * chartH;
+    const y = padT + chartH - bh;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    const r = Math.min(4, barW / 2);
+    ctx.moveTo(x, y + bh);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.lineTo(x + barW - r, y);
+    ctx.quadraticCurveTo(x + barW, y, x + barW, y + r);
+    ctx.lineTo(x + barW, y + bh);
+    ctx.closePath();
+    ctx.fill();
+
+    if(v > 0){
+      ctx.fillStyle = '#5E6673';
+      ctx.font = 'bold 10px -apple-system, sans-serif';
+      ctx.fillText(String(v), x + barW / 2 - 4, y - 4);
+      ctx.font = '10px -apple-system, sans-serif';
+    }
+  });
+
+  ctx.fillStyle = '#B7BDC6';
+  labels.forEach((lbl, i) => {
+    const x = padL + gap * i + gap / 2;
+    ctx.fillText(lbl, x - 10, h - 8);
+  });
+}
+
+function drawDualBarChart(canvasId, labels, arr1, arr2){
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 300, h = 180;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const max = Math.max(...arr1, ...arr2, 1);
+  const padL = 40, padR = 10, padT = 14, padB = 28;
+  const chartW = w - padL - padR;
+  const chartH = h - padT - padB;
+  const gap = chartW / labels.length;
+  const barW = Math.max(5, gap * 0.32);
+
+  ctx.font = '10px -apple-system, sans-serif';
+  ctx.strokeStyle = '#F0F0F0'; ctx.fillStyle = '#B7BDC6'; ctx.lineWidth = 1;
+  for(let i = 0; i <= 4; i++){
+    const y = padT + (chartH / 4) * i;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + chartW, y); ctx.stroke();
+    const v = max - (max / 4) * i;
+    ctx.fillText(v >= 1000 ? '$' + (v/1000).toFixed(1) + 'k' : '$' + Math.round(v), 4, y + 3);
+  }
+
+  labels.forEach((lbl, i) => {
+    const baseX = padL + gap * i + gap / 2;
+    const x1 = baseX - barW - 2;
+    const x2 = baseX + 2;
+    const h1 = (arr1[i] / max) * chartH;
+    const h2 = (arr2[i] / max) * chartH;
+    ctx.fillStyle = '#0ECB81';
+    ctx.fillRect(x1, padT + chartH - h1, barW, h1);
+    ctx.fillStyle = '#F6465D';
+    ctx.fillRect(x2, padT + chartH - h2, barW, h2);
+    ctx.fillStyle = '#B7BDC6';
+    ctx.fillText(lbl, baseX - 10, h - 8);
+  });
+
+  ctx.fillStyle = '#0ECB81';
+  ctx.fillRect(w - 90, 4, 8, 8);
+  ctx.fillStyle = '#1E2329';
+  ctx.fillText('Deposit', w - 78, 12);
+  ctx.fillStyle = '#F6465D';
+  ctx.fillRect(w - 40, 4, 8, 8);
+  ctx.fillStyle = '#1E2329';
+  ctx.fillText('Withd', w - 28, 12);
+}
+
+/* XPUB + MANUAL OVERRIDE */
+async function loadXpubPanel(){
+  const status = document.getElementById('xpubStatus');
+  const input = document.getElementById('xpubInput');
+  if(!status || !input) return;
+  const { data, error } = await sb.from('config').select('*').eq('key', 'eth_xpub').maybeSingle();
+  if(error || !data){
+    status.textContent = 'No XPUB configured yet.';
+    status.style.color = 'var(--orange)';
+    return;
+  }
+  input.value = data.value || '';
+  const short = data.value.slice(0, 20) + '…' + data.value.slice(-8);
+  status.innerHTML = '✓ XPUB saved — <span style="font-family:monospace;">' + short + '</span>';
+  status.style.color = 'var(--green)';
+}
+async function saveXpub(){
+  const xpub = (document.getElementById('xpubInput').value || '').trim();
+  if(!xpub.startsWith('xpub')){ toast('XPUB must start with "xpub"'); return; }
+  if(xpub.length < 100){ toast('XPUB looks too short'); return; }
+  const { error } = await sb.from('config').upsert({ key: 'eth_xpub', value: xpub, updated_at: new Date().toISOString() });
+  if(error){ toast('Error: ' + error.message); return; }
+  toast('XPUB saved');
+  loadXpubPanel();
+}
+
+async function loadManualDepositPanel(){
+  const status = document.getElementById('manualDepositStatus');
+  const input  = document.getElementById('manualDepositInput');
+  if(!status || !input) return;
+  const { data, error } = await sb.from('config')
+    .select('value').eq('key', 'manual_deposit_address').maybeSingle();
+  if(error || !data || !data.value){
+    manualDepositAddress = '';
+    input.value = '';
+    status.textContent = 'No override active — users see their XPUB-derived address.';
+    status.style.color = 'var(--text2)';
+    return;
+  }
+  manualDepositAddress = data.value;
+  input.value = data.value;
+  status.innerHTML = '✓ Override active — <span style="font-family:monospace;">'
+    + data.value + '</span>';
+  status.style.color = 'var(--green)';
+}
+
+async function saveManualDepositAddress(){
+  const raw = (document.getElementById('manualDepositInput').value || '').trim();
+  if(!raw) return toast('Enter an address, or use Clear Override');
+  let addr;
+  try {
+    if(typeof ethers === 'undefined') throw new Error('ethers.js not loaded');
+    addr = ethers.getAddress(raw);
+  } catch(e){
+    return toast('Invalid address: ' + e.message);
+  }
+  const { error } = await sb.from('config').upsert({
+    key: 'manual_deposit_address',
+    value: addr,
+    updated_at: new Date().toISOString()
+  });
+  if(error) return toast('Error: ' + error.message);
+  toast('Override saved — app will use it shortly');
+  await loadManualDepositPanel();
+  renderDeposits();
+}
+
+async function clearManualDepositAddress(){
+  if(!confirm('Remove the manual override? Users will go back to their XPUB-derived addresses.')) return;
+  const { error } = await sb.from('config')
+    .delete().eq('key', 'manual_deposit_address');
+  if(error) return toast('Error: ' + error.message);
+  toast('Override cleared');
+  manualDepositAddress = '';
+  document.getElementById('manualDepositInput').value = '';
+  await loadManualDepositPanel();
+  renderDeposits();
+}
+
+async function clearXpub(){
+  if(!confirm('Clear the XPUB?')) return;
+  const { error } = await sb.from('config').delete().eq('key', 'eth_xpub');
+  if(error){ toast('Error: ' + error.message); return; }
+  toast('Cleared');
+  document.getElementById('derivationTestCard').style.display = 'none';
+  loadXpubPanel();
+}
+function testDerivation(){
+  const xpub = (document.getElementById('xpubInput').value || '').trim();
+  if(!xpub.startsWith('xpub')){ toast('Save a valid XPUB first'); return; }
+  const card = document.getElementById('derivationTestCard');
+  const preview = document.getElementById('derivationPreview');
+  card.style.display = 'block';
+  if(typeof ethers === 'undefined'){ preview.innerHTML = '<span style="color:var(--red);">ethers.js not loaded.</span>'; return; }
+  let html = '<b>ETH addresses (m/44\'/60\'/0\'/0/index):</b><br><br>';
+  try {
+    const hd = ethers.HDNodeWallet.fromExtendedKey(xpub);
+    for(let i = 0; i < 5; i++){
+      const child = hd.deriveChild(0).deriveChild(i);
+      html += `<span class="idx">index ${i}:</span> <span class="addr">${child.address}</span><br>`;
+    }
+  } catch(e){ html += '<span style="color:var(--red);">Error: ' + e.message + '</span>'; }
+  preview.innerHTML = html;
+}
+async function assignMissingAddresses(){
+  const { data: cfgData, error: cfgErr } = await sb.from('config').select('value').eq('key', 'eth_xpub').maybeSingle();
+  if(cfgErr || !cfgData || !cfgData.value){ toast('No XPUB configured'); return; }
+  const { data: pending, error: pErr } = await sb.from('profiles')
+    .select('id, username, derivation_index').is('derived_eth_address', null)
+    .order('created_at', { ascending: true });
+  if(pErr){ toast('Error: ' + pErr.message); return; }
+  if(!pending || !pending.length){ toast('All users already have addresses'); return; }
+  const { data: maxRow } = await sb.from('profiles').select('derivation_index')
+    .not('derivation_index', 'is', null).order('derivation_index', { ascending: false }).limit(1);
+  let nextIndex = 0;
+  if(maxRow && maxRow[0] && typeof maxRow[0].derivation_index === 'number') nextIndex = maxRow[0].derivation_index + 1;
+  if(typeof ethers === 'undefined'){ toast('ethers.js not loaded'); return; }
+  let hd;
+  try { hd = ethers.HDNodeWallet.fromExtendedKey(cfgData.value); } catch(e){ toast('Invalid XPUB'); return; }
+  let assigned = 0;
+  for(const u of pending){
+    try {
+      const child = hd.deriveChild(0).deriveChild(nextIndex);
+      const { error: updErr } = await sb.from('profiles').update({
+        derivation_index: nextIndex, derived_eth_address: child.address
+      }).eq('id', u.id);
+      if(!updErr) assigned++;
+      nextIndex++;
+    } catch(e){}
+  }
+  toast('Assigned to ' + assigned + ' user(s)');
+  await loadUsers();
+  renderUserWallets();
+}
+
+/* ANALYST PHOTO UPLOAD */
+async function uploadAnalystPhoto(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  if(file.size > 2 * 1024 * 1024){ toast('File too large — max 2 MB'); input.value = ''; return; }
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = 'analyst_' + Date.now() + '_' + Math.random().toString(36).slice(2,8) + '.' + ext;
+  toast('Uploading…');
+  const { error } = await sb.storage.from('analyst-photos').upload(path, file, { cacheControl: '3600', upsert: false });
+  if(error){ toast('Upload error: ' + error.message); input.value = ''; return; }
+  const { data: pub } = sb.storage.from('analyst-photos').getPublicUrl(path);
+  const url = pub && pub.publicUrl;
+  if(!url){ toast('Could not get URL'); return; }
+  document.getElementById('ctPhotoUrl').value = url;
+  const prev = document.getElementById('ctPhotoPreview');
+  prev.style.backgroundImage = `url('${url}')`;
+  prev.textContent = '';
+  document.getElementById('ctPhotoClear').style.display = 'inline-flex';
+  toast('Photo uploaded');
+}
+function clearAnalystPhoto(){
+  document.getElementById('ctPhotoUrl').value = '';
+  const prev = document.getElementById('ctPhotoPreview');
+  prev.style.backgroundImage = '';
+  prev.textContent = '?';
+  document.getElementById('ctPhotoClear').style.display = 'none';
+  const f = document.getElementById('ctPhotoFile'); if(f) f.value = '';
+}
+async function uploadEditPhoto(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  if(file.size > 2 * 1024 * 1024){ toast('File too large — max 2 MB'); input.value = ''; return; }
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = 'analyst_' + Date.now() + '_' + Math.random().toString(36).slice(2,8) + '.' + ext;
+  toast('Uploading…');
+  const { error } = await sb.storage.from('analyst-photos').upload(path, file, { cacheControl: '3600', upsert: false });
+  if(error){ toast('Upload error: ' + error.message); input.value = ''; return; }
+  const { data: pub } = sb.storage.from('analyst-photos').getPublicUrl(path);
+  const url = pub && pub.publicUrl;
+  if(!url){ toast('Could not get URL'); return; }
+  document.getElementById('editPhotoUrl').value = url;
+  const prev = document.getElementById('editPhotoPreview');
+  prev.style.backgroundImage = `url('${url}')`;
+  prev.textContent = '';
+  toast('Photo uploaded — click Save to apply');
+}
+
+/* COPY SIGNALS — POST */
+async function pushCopyTrade(){
+  const trader = (document.getElementById('ctTrader').value || 'Analyst').trim();
+  const role = (document.getElementById('ctRole').value || 'Senior Analyst').trim();
+  const sym = document.getElementById('ctSymbol').value;
+  const code = (document.getElementById('ctCode').value || '').trim();
+  const message = document.getElementById('ctMessage').value.trim();
+  const amount = parseFloat(document.getElementById('ctAmount').value || '100');
+  const sl = parseFloat(document.getElementById('ctSl').value || '2');
+  const tp = parseFloat(document.getElementById('ctTp').value || '4');
+  const day = parseFloat(document.getElementById('ctDay').value || '1.5');
+  const week = parseFloat(document.getElementById('ctWeek').value || '10.5');
+  const pnl = parseFloat(document.getElementById('ctPnl').value || '0');
+  const roi = parseFloat(document.getElementById('ctRoi').value || '0');
+  const followers = document.getElementById('ctFollowers').value.trim();
+  const expiryMin = parseInt(document.getElementById('ctExpiry').value || '30', 10);
+  const photoUrl = (document.getElementById('ctPhotoUrl')?.value || '').trim() || null;
+
+  if(!/^\d{4}$/.test(code)) return toast('Code must be 4 digits');
+  if(!message) return toast('Enter a message');
+
+  const expiresAt = new Date(Date.now() + expiryMin * 60 * 1000).toISOString();
+  const { error } = await sb.from('signals').insert({
+    trader_name: trader, role: role, sym, code, message, amount, sl, tp, pnl, roi,
+    day_return: day, week_return: week,
+    followers: followers || '0/0', target: 'all', photo_url: photoUrl, expires_at: expiresAt
+  });
+  if(error){ toast('Error: ' + error.message); return; }
+  document.getElementById('ctCode').value = '';
+  document.getElementById('ctMessage').value = '';
+  clearAnalystPhoto();
+  toast('Signal posted');
+}
+async function clearExpiredSignals(){
+  const { error } = await sb.from('signals').delete().lt('expires_at', new Date().toISOString());
+  if(error) return toast('Error: ' + error.message);
+  toast('Expired cleared');
+}
+async function deleteSignal(id){
+  if(!confirm('Delete this signal?')) return;
+  const { error } = await sb.from('signals').delete().eq('id', id);
+  if(error) return toast('Error: ' + error.message);
+  toast('Deleted');
+}
+  function openEditSignal(id){
+  const s = signals.find(x => x.id === id);
+  if(!s){ toast('Signal not found'); return; }
+  const expiryMin = s.expires_at ? Math.max(0, Math.round((new Date(s.expires_at).getTime() - Date.now()) / 60000)) : 43200;
+
+  document.getElementById('modalTitle').textContent = 'Edit Analyst';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="field">
+      <label>Analyst photo</label>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div id="editPhotoPreview" style="width:64px;height:64px;border-radius:50%;
+          background:linear-gradient(135deg,#0ECB81,#1890ff);background-size:cover;background-position:center;
+          display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:22px;flex-shrink:0;
+          ${s.photo_url ? `background-image:url('${s.photo_url}');` : ''}">${s.photo_url ? '' : (s.trader_name||'?')[0].toUpperCase()}</div>
+        <div style="flex:1;min-width:0;">
+          <input type="file" id="editPhotoFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="uploadEditPhoto(this)">
+          <button type="button" class="btn primary" onclick="document.getElementById('editPhotoFile').click()">Change photo</button>
+          <button type="button" class="btn" onclick="clearEditPhoto()" style="margin-left:6px;">Remove photo</button>
+          <input type="hidden" id="editPhotoUrl" value="${s.photo_url || ''}">
+        </div>
+      </div>
+    </div>
+    <div class="field"><label>Analyst / Trader name</label><input id="edTrader" value="${(s.trader_name||'').replace(/"/g,'&quot;')}"></div>
+    <div class="field"><label>Role / Title</label><input id="edRole" value="${(s.role||'Senior Analyst').replace(/"/g,'&quot;')}"></div>
+    <div class="field">
+      <label>Instrument</label>
+      <select id="edSymbol">
+        ${['AAPL','MSFT','GOOGL','AMZN','TSLA','NVDA','META','NFLX','AMD','INTC','HSBA','BP','SHEL','AZN','ULVR','GSK','RIO','BARC','LLOY','VOD'].map(x =>
+          `<option value="${x}" ${s.sym===x?'selected':''}>${x}</option>`).join('')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Signal Code (4 digits)</label>
+      <input id="edCode" inputmode="numeric" maxlength="4" value="${s.code||''}"
+        style="font-family:'Courier New',monospace;font-size:18px;letter-spacing:6px;font-weight:800;">
+    </div>
+    <div class="field"><label>Message shown to users</label><textarea id="edMessage" rows="4">${s.message||''}</textarea></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+      <div class="field"><label>Suggested amount (USD)</label><input id="edAmount" value="${s.amount||100}"></div>
+      <div class="field"><label>SL %</label><input id="edSl" value="${s.sl||2}"></div>
+      <div class="field"><label>TP %</label><input id="edTp" value="${s.tp||4}"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="field"><label>1-Day Return Rate %</label><input id="edDay" value="${s.day_return ?? 1.5}"></div>
+      <div class="field"><label>7-Day Return Rate %</label><input id="edWeek" value="${s.week_return ?? 10.5}"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="field"><label>30D PnL (USD)</label><input id="edPnl" value="${s.pnl ?? 0}"></div>
+      <div class="field"><label>30D ROI %</label><input id="edRoi" value="${s.roi ?? 0}"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="field"><label>Followers display</label><input id="edFollowers" value="${s.followers||'0/0'}"></div>
+      <div class="field"><label>Expires in (minutes)</label><input id="edExpiry" value="${expiryMin}"></div>
+    </div>
+  `;
+  document.getElementById('modalFoot').innerHTML = `
+    <button class="btn" onclick="closeModal()">Cancel</button>
+    <button class="btn primary" onclick="saveEditSignal('${s.id}')">Save Changes</button>
+  `;
+  document.getElementById('modal').classList.add('on');
+}
+function clearEditPhoto(){
+  document.getElementById('editPhotoUrl').value = '';
+  const prev = document.getElementById('editPhotoPreview');
+  prev.style.backgroundImage = '';
+  prev.textContent = '?';
+}
+async function saveEditSignal(id){
+  const trader = document.getElementById('edTrader').value.trim();
+  const role = document.getElementById('edRole').value.trim();
+  const sym = document.getElementById('edSymbol').value;
+  const code = document.getElementById('edCode').value.trim();
+  const message = document.getElementById('edMessage').value.trim();
+  const amount = parseFloat(document.getElementById('edAmount').value || '100');
+  const sl = parseFloat(document.getElementById('edSl').value || '2');
+  const tp = parseFloat(document.getElementById('edTp').value || '4');
+  const day = parseFloat(document.getElementById('edDay').value || '1.5');
+  const week = parseFloat(document.getElementById('edWeek').value || '10.5');
+  const pnl = parseFloat(document.getElementById('edPnl').value || '0');
+  const roi = parseFloat(document.getElementById('edRoi').value || '0');
+  const followers = document.getElementById('edFollowers').value.trim();
+  const expiryMin = parseInt(document.getElementById('edExpiry').value || '30', 10);
+  const photoUrl = (document.getElementById('editPhotoUrl')?.value || '').trim() || null;
+
+  if(!/^\d{4}$/.test(code)) return toast('Code must be 4 digits');
+  if(!trader) return toast('Enter analyst name');
+
+  const expiresAt = new Date(Date.now() + expiryMin * 60 * 1000).toISOString();
+  const { error } = await sb.from('signals').update({
+    trader_name: trader, role: role, sym: sym, code: code, message: message,
+    amount: amount, sl: sl, tp: tp, pnl: pnl, roi: roi,
+    day_return: day, week_return: week, followers: followers,
+    photo_url: photoUrl, expires_at: expiresAt
+  }).eq('id', id);
+  if(error){ toast('Error: ' + error.message); return; }
+  closeModal();
+  toast('Analyst updated');
+}
+function renderCopyTradePanel(){
+  const el = document.getElementById('ctList');
+  if(!el) return;
+  const now = Date.now();
+  const active = signals.filter(s => !s.expires_at || new Date(s.expires_at).getTime() > now);
+  if(!active.length){
+    el.innerHTML = '<div style="text-align:center;color:var(--text3);padding:40px;font-size:13px;">No active signals.</div>';
+    return;
+  }
+  el.innerHTML = active.map(ct => {
+    const participants = participantsBySignal[ct.id] || [];
+    const icStyle = ct.photo_url ? `background-image:url('${ct.photo_url}');background-size:cover;background-position:center;color:transparent;` : '';
+    return `
+      <div class="ct-item" style="border-left:3px solid var(--green);">
+        <div class="ic" style="${icStyle}">${ct.photo_url ? '' : (ct.trader_name || 'A')[0].toUpperCase()}</div>
+        <div class="body">
+          <div class="trader">${ct.trader_name} <span class="tag green" style="font-size:9px;">ACTIVE</span></div>
+          <div class="sym">${ct.sym} · Code <span class="code-pill">${ct.code}</span>${ct.role ? ' · ' + ct.role : ''}</div>
+          <div class="msg">${ct.message || ''}</div>
+          <div class="meta">Posted ${new Date(ct.created_at).toLocaleString()}${ct.day_return !== undefined ? ' · 1D: +' + Number(ct.day_return).toFixed(1) + '%' : ''}${ct.week_return !== undefined ? ' · 7D: +' + Number(ct.week_return).toFixed(1) + '%' : ''}</div>
+          <div class="parts" onclick="openParticipants('${ct.id}')">Participants: ${participants.length}</div>
+        </div>
+        <div class="actions">
+          <div class="ed" onclick="openEditSignal('${ct.id}')">EDIT</div>
+          <div class="rm" onclick="deleteSignal('${ct.id}')">DELETE</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+function openParticipants(signalId){
+  const parts = participantsBySignal[signalId] || [];
+  document.getElementById('modalTitle').textContent = 'Participants';
+  if(!parts.length){
+    document.getElementById('modalBody').innerHTML = '<div style="text-align:center;color:var(--text3);padding:40px;">No one yet.</div>';
+  } else {
+    document.getElementById('modalBody').innerHTML = parts.map(p => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);">
+        <div class="user-av">${(p.username || '?')[0].toUpperCase()}</div>
+        <div style="flex:1;"><div style="font-weight:700;">${p.username}</div><div style="font-size:11px;color:var(--text3);">${p.uid || ''}</div></div>
+        <div style="text-align:right;"><div style="font-weight:700;">$${parseFloat(p.amount_usdt || 0).toFixed(2)}</div></div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('modalFoot').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>';
+  document.getElementById('modal').classList.add('on');
+}
+
+/* COPY TRADES PANEL */
+async function loadCopyTrades(){
+  try {
+    const [tradesRes, profitsRes] = await Promise.all([
+      sb.from('participants')
+        .select('id, user_id, username, uid, trader_name, sym, invested, amount_usdt, status, opened_at, closes_at, closed_at, gross_profit, net_profit, commission')
+        .order('opened_at', { ascending: false })
+        .limit(500),
+      sb.from('copy_profits')
+        .select('id, user_id, trader_name, sym, invested, gross_profit, net_profit, profit, commission, created_at')
+        .order('created_at', { ascending: false })
+        .limit(500)
+    ]);
+    copyTrades = tradesRes.data || [];
+    copyProfits = profitsRes.data || [];
+  } catch(e){
+    copyTrades = [];
+    copyProfits = [];
+  }
+  renderCopyTradesPanel();
+  startCtTicker();
+  renderDashboardCharts();
+}
+
+function renderCopyTradesPanel(){
+  const open = copyTrades.filter(t => t.status === 'open');
+  const closed = copyTrades.filter(t => t.status === 'closed');
+
+  const badge = document.getElementById('copytradesBadge');
+  if(badge) badge.textContent = open.length;
+
+  const openCountEl = document.getElementById('ctOpenCount');
+  const closedCountEl = document.getElementById('ctClosedCount');
+  if(openCountEl) openCountEl.textContent = open.length;
+  if(closedCountEl) closedCountEl.textContent = closed.length;
+
+  let sumGross = 0, sumComm = 0, sumNet = 0;
+  copyProfits.forEach(cp => {
+    sumGross += Number(cp.gross_profit || 0);
+    sumComm += Number(cp.commission || 0);
+    sumNet += Number(cp.net_profit || cp.profit || 0);
+  });
+  const gEl = document.getElementById('ctSumGross');
+  const cEl = document.getElementById('ctSumComm');
+  const nEl = document.getElementById('ctSumNet');
+  if(gEl) gEl.textContent = '$' + sumGross.toFixed(2);
+  if(cEl) cEl.textContent = '$' + sumComm.toFixed(2);
+  if(nEl) nEl.textContent = '$' + sumNet.toFixed(2);
+
+  const openBody = document.getElementById('ctOpenTable');
+  if(openBody){
+    if(!open.length){
+      openBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">No open positions right now.</td></tr>';
+    } else {
+      openBody.innerHTML = open.map(t => {
+        const initial = (t.username || '?').charAt(0).toUpperCase();
+        const invested = Number(t.invested || t.amount_usdt || 0);
+        const closesAt = t.closes_at ? new Date(t.closes_at).getTime() : (new Date(t.opened_at).getTime() + 60000);
+        const remain = Math.max(0, Math.ceil((closesAt - Date.now()) / 1000));
+        return `<tr>
+          <td><div class="user-cell">
+            <div class="user-av">${initial}</div>
+            <div class="user-info">
+              <div class="user-name">${t.username || '—'}</div>
+              <div class="user-uid">${t.uid || ''}</div>
+            </div>
+          </div></td>
+          <td>${t.trader_name || '—'}</td>
+          <td><span class="tag gray">${t.sym || '—'}</span></td>
+          <td class="right"><b>$${invested.toFixed(2)}</b></td>
+          <td>${t.opened_at ? new Date(t.opened_at).toLocaleTimeString() : '—'}</td>
+          <td><span class="tag orange" data-closes-at="${closesAt}">${remain}s</span></td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  const closedBody = document.getElementById('ctClosedTable');
+  if(closedBody){
+    if(!copyProfits.length){
+      closedBody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text3);">No closed trades yet.</td></tr>';
+    } else {
+      closedBody.innerHTML = copyProfits.map(cp => {
+        const user = allUsers.find(u => u.id === cp.user_id);
+        const uname = user?.username || '—';
+        const uuid = user?.uid || '';
+        const initial = (uname || '?').charAt(0).toUpperCase();
+        const invested = Number(cp.invested || 0);
+        const gross = Number(cp.gross_profit || 0);
+        const comm = Number(cp.commission || 0);
+        const net = Number(cp.net_profit || cp.profit || 0);
+        return `<tr>
+          <td><div class="user-cell">
+            <div class="user-av">${initial}</div>
+            <div class="user-info">
+              <div class="user-name">${uname}</div>
+              <div class="user-uid">${uuid}</div>
+            </div>
+          </div></td>
+          <td>${cp.trader_name || '—'}</td>
+          <td><span class="tag gray">${cp.sym || '—'}</span></td>
+          <td class="right">$${invested.toFixed(2)}</td>
+          <td class="right" style="color:var(--green);font-weight:700;">+$${gross.toFixed(2)}</td>
+          <td class="right" style="color:var(--red);font-weight:700;">-$${comm.toFixed(2)}</td>
+          <td class="right" style="color:var(--blue);font-weight:800;">+$${net.toFixed(2)}</td>
+          <td>${cp.created_at ? new Date(cp.created_at).toLocaleString() : '—'}</td>
+        </tr>`;
+      }).join('');
+    }
+  }
+}
+
+function startCtTicker(){
+  if(ctTickTimer) return;
+  ctTickTimer = setInterval(() => {
+    document.querySelectorAll('#ctOpenTable [data-closes-at]').forEach(el => {
+      const t = Number(el.dataset.closesAt);
+      const remain = Math.max(0, Math.ceil((t - Date.now()) / 1000));
+      el.textContent = remain + 's';
+      if(remain === 0){ el.classList.remove('orange'); el.classList.add('green'); el.textContent = 'closing…'; }
+    });
+  }, 1000);
+}
+
+/* USER PROFITS */
+async function loadUserProfits(){
+  try {
+    const { data } = await sb.from('user_profit_ledger')
+      .select('*').order('created_at', { ascending: false }).limit(500);
+    profitLedger = data || [];
+  } catch(e){ profitLedger = []; }
+  renderUserProfits();
+  renderProfitLedger();
+}
+
+function computeWithdrawableFor(u){
+  const balance = Number(u.balance || 0);
+  const invested = Number(u.total_invested || 0);
+  const profit = Number(u.total_profit || 0);
+  const withdrawn = Number(u.total_withdrawn || 0);
+  const firstAt = u.first_invested_at ? new Date(u.first_invested_at) : null;
+
+  if(!firstAt) return { withdrawable: balance, locked: 0, full: balance, inLock: false, daysLeft: 0, tier: '—', pct: 1 };
+
+  const daysSince = (Date.now() - firstAt.getTime()) / (1000 * 60 * 60 * 24);
+  let pct = 1, tier = 'Unlocked', inLock = false, daysLeft = 0;
+
+  if(daysSince < LOCK_TIER1_DAYS){
+    pct = LOCK_TIER1_PCT; tier = 'Tier 1 (0-45d)'; inLock = true;
+    daysLeft = Math.ceil(LOCK_TIER1_DAYS - daysSince);
+  } else if(daysSince < LOCK_TIER2_DAYS){
+    pct = LOCK_TIER2_PCT; tier = 'Tier 2 (46-90d)'; inLock = true;
+    daysLeft = Math.ceil(LOCK_TIER2_DAYS - daysSince);
+  }
+
+  const pool = (invested * pct) + profit - withdrawn;
+  const withdrawable = Math.max(0, Math.min(balance, pool));
+  const locked = Math.max(0, balance - withdrawable);
+  return { withdrawable, locked, full: balance, inLock, daysLeft, tier, pct, daysSince, invested, profit, withdrawn };
+}
+
+function renderUserProfits(){
+  const tbody = document.getElementById('upTable');
+  if(!tbody) return;
+  const q = (document.getElementById('upSearch')?.value || '').toLowerCase().trim();
+
+  let list = allUsers.slice();
+  if(q){
+    list = list.filter(u =>
+      (u.username || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      (u.uid || '').toLowerCase().includes(q)
+    );
+  }
+  list.sort((a, b) => Number(b.total_profit || 0) - Number(a.total_profit || 0));
+
+  document.getElementById('upCount').textContent = list.length + ' users';
+
+  if(!list.length){
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3);">No users.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(u => {
+    const info = computeWithdrawableFor(u);
+    const inv = Number(u.total_invested || 0);
+    const prof = Number(u.total_profit || 0);
+    const comm = Number(u.total_commission || 0);
+    const wd = Number(u.total_withdrawn || 0);
+    const bal = Number(u.balance || 0);
+    const lockTag = info.inLock
+      ? `<span class="tag orange">🔒 ${info.daysLeft}d left</span>`
+      : (bal > 0 ? '<span class="tag green">Unlocked</span>' : '<span class="tag gray">—</span>');
+
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${(u.username || '?')[0].toUpperCase()}</div>
+        <div class="user-info">
+          <div class="user-name">${u.username || '—'}</div>
+          <div class="user-email">${u.email || '—'}</div>
+          <div class="user-uid">${u.uid || ''}</div>
+        </div>
+      </div></td>
+      <td class="right">$${inv.toFixed(2)}</td>
+      <td class="right" style="color:var(--green);font-weight:700;">+$${prof.toFixed(2)}</td>
+      <td class="right" style="color:var(--red);">-$${comm.toFixed(2)}</td>
+      <td class="right">$${wd.toFixed(2)}</td>
+      <td class="right" style="font-weight:700;">$${bal.toFixed(2)}</td>
+      <td class="right" style="font-weight:800;color:var(--blue);">$${info.withdrawable.toFixed(2)}</td>
+      <td>${lockTag}</td>
+      <td class="right">
+        <button class="btn sm" onclick="openUserCalc('${u.id}')">Details</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openUserCalc(userId){
+  const u = allUsers.find(x => x.id === userId);
+  if(!u){ toast('User not found'); return; }
+  const info = computeWithdrawableFor(u);
+  const inv = Number(u.total_invested || 0);
+  const prof = Number(u.total_profit || 0);
+  const comm = Number(u.total_commission || 0);
+  const wd = Number(u.total_withdrawn || 0);
+  const bal = Number(u.balance || 0);
+  const daysSince = info.daysSince !== undefined ? Math.floor(info.daysSince) : 0;
+
+  document.getElementById('modalTitle').textContent = 'Withdrawable Breakdown — ' + (u.username || '');
+  document.getElementById('modalBody').innerHTML = `
+    <div class="calc-card">
+      <h3>${u.username || '—'}</h3>
+      <div class="sub">${u.email || ''} · ${u.uid || ''}</div>
+
+      <div class="calc-line"><span class="k">Current balance</span><span class="v">$${bal.toFixed(2)}</span></div>
+      <div class="calc-line"><span class="k">Total deposited</span><span class="v">$${inv.toFixed(2)}</span></div>
+      <div class="calc-line"><span class="k">Total profit earned</span><span class="v">$${prof.toFixed(2)}</span></div>
+      <div class="calc-line"><span class="k">Commission paid to platform</span><span class="v">$${comm.toFixed(2)}</span></div>
+      <div class="calc-line"><span class="k">Total withdrawn (lifetime)</span><span class="v">$${wd.toFixed(2)}</span></div>
+
+      <div style="height:12px;"></div>
+
+      <div class="calc-line"><span class="k">Days since first deposit</span><span class="v">${daysSince} / 90</span></div>
+      <div class="calc-line"><span class="k">Current tier</span><span class="v">${info.tier}${info.inLock ? ` · ${info.daysLeft}d to next` : ''}</span></div>
+      <div class="calc-line"><span class="k">Principal release %</span><span class="v">${(info.pct * 100).toFixed(0)}%</span></div>
+
+      <div style="height:12px;"></div>
+
+      <div class="calc-line add"><span class="k">Principal share (${(info.pct * 100).toFixed(0)}% × $${inv.toFixed(2)})</span><span class="v">+$${(inv * info.pct).toFixed(2)}</span></div>
+      <div class="calc-line add"><span class="k">Profit share (100% × $${prof.toFixed(2)})</span><span class="v">+$${prof.toFixed(2)}</span></div>
+      <div class="calc-line ded"><span class="k">Already withdrawn</span><span class="v">-$${wd.toFixed(2)}</span></div>
+
+      <div class="calc-line total"><span class="k">Withdrawable now</span><span class="v">$${info.withdrawable.toFixed(2)}</span></div>
+      <div class="calc-line locked"><span class="k">Locked (unlocks over time)</span><span class="v">$${info.locked.toFixed(2)}</span></div>
+    </div>
+  `;
+  document.getElementById('modalFoot').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>';
+  document.getElementById('modal').classList.add('on');
+}
+
+function renderProfitLedger(){
+  const tbody = document.getElementById('uplTable');
+  if(!tbody) return;
+  document.getElementById('uplCount').textContent = profitLedger.length;
+
+  if(!profitLedger.length){
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text3);">No profit entries yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = profitLedger.slice(0, 100).map(p => {
+    const meta = p.meta || {};
+    const analyst = meta.trader_name || '—';
+    const pair = meta.sym ? `<span class="tag gray">${meta.sym}</span>` : '';
+    const user = allUsers.find(u => u.id === p.user_id) || {};
+    const uname = p.username || user.username || '—';
+    const initial = (uname || '?').charAt(0).toUpperCase();
+
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${initial}</div>
+        <div class="user-info">
+          <div class="user-name">${uname}</div>
+          <div class="user-uid">${p.uid || user.uid || ''}</div>
+        </div>
+      </div></td>
+      <td><span class="tag blue">${p.source || '—'}</span></td>
+      <td>${analyst} ${pair}</td>
+      <td class="right">$${Number(p.gross || 0).toFixed(2)}</td>
+      <td class="right" style="color:var(--red);">-$${Number(p.commission || 0).toFixed(2)}</td>
+      <td class="right" style="color:var(--green);font-weight:700;">+$${Number(p.amount || 0).toFixed(2)}</td>
+      <td>${p.created_at ? new Date(p.created_at).toLocaleString() : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function exportUserProfitsCSV(){
+  const rows = [['Username','Email','UID','Total Invested','Total Profit','Total Commission','Total Withdrawn','Balance','Withdrawable','Tier','Days Elapsed']];
+  allUsers.forEach(u => {
+    const info = computeWithdrawableFor(u);
+    rows.push([
+      u.username || '', u.email || '', u.uid || '',
+      Number(u.total_invested || 0).toFixed(2),
+      Number(u.total_profit || 0).toFixed(2),
+      Number(u.total_commission || 0).toFixed(2),
+      Number(u.total_withdrawn || 0).toFixed(2),
+      Number(u.balance || 0).toFixed(2),
+      info.withdrawable.toFixed(2),
+      info.tier || '',
+      info.daysSince !== undefined ? Math.floor(info.daysSince) : 0
+    ]);
+  });
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nexttrade_user_profits_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('CSV exported');
+}
+
+/* USER LEVELS */
+function renderUserLevels(){
+  const tbody = document.getElementById('usrLevelTable');
+  if(!tbody) return;
+  const q = (document.getElementById('usrSearch')?.value || '').toLowerCase().trim();
+  let list = allUsers.slice();
+  if(q){
+    list = list.filter(u =>
+      (u.username || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      (u.uid || '').toLowerCase().includes(q));
+  }
+  if(!list.length){
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">No users.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(u => {
+    const inviter = allUsers.find(x => x.id === u.referred_by);
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${(u.username || '?')[0].toUpperCase()}</div>
+        <div class="user-info">
+          <div class="user-name">${u.username || '—'}</div>
+          <div class="user-email">${u.email || '—'}</div>
+          <div class="user-uid">${u.uid || ''}</div>
+        </div>
+      </div></td>
+      <td><span class="mono">${u.referral_code || '—'}</span></td>
+      <td class="right"><b>${Number(u.referral_count || 0)}</b></td>
+      <td class="right"><span class="tag blue">L${u.user_level || 1}</span></td>
+      <td class="right">${inviter ? (inviter.username || '—') : '—'}</td>
+      <td class="right">
+        <select onchange="setUserLevel('${u.id}', this.value)" style="padding:6px 10px;border-radius:6px;border:1.5px solid var(--line);font-family:inherit;font-size:12px;">
+          ${[1,2,3,4,5].map(n => `<option value="${n}" ${Number(u.user_level || 1) === n ? 'selected' : ''}>Level ${n}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`;
+  }).join('');
+}
+async function setUserLevel(userId, level){
+  const u = allUsers.find(x => x.id === userId);
+  const { data, error } = await sb.from('profiles').update({ user_level: Number(level) }).eq('id', userId).select('id, user_level');
+  if(error){ return toast('Error: ' + error.message); }
+  if(!data || !data.length){ return toast('❌ Update blocked — check RLS'); }
+  toast('✓ ' + (u?.username || 'User') + ' set to Level ' + level);
+  await loadUsers();
+  renderUserLevels();
+}
+
+/* SUPPORT */
+async function loadSupportTickets(){
+  try {
+    const { data, error } = await sb.from('support_tickets')
+      .select('*').order('last_reply_at', { ascending: false }).limit(500);
+    if(error) throw error;
+    supTickets = data || [];
+  } catch(e){ supTickets = []; }
+  renderSupportTable();
+  updateSupportBadge();
+}
+function updateSupportBadge(){
+  const open = supTickets.filter(t => t.unread_for_admin).length;
+  const el = document.getElementById('supportBadge');
+  if(el) el.textContent = open;
+}
+function setSupFilter(f){
+  supFilter = f;
+  ['All','Open','Pending','Resolved','Closed'].forEach(x => {
+    const btn = document.getElementById('supFilter' + x);
+    if(btn) btn.classList.toggle('primary', x.toLowerCase() === f);
+  });
+  renderSupportTable();
+}
+function escapeHtmlSup(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+function renderSupportTable(){
+  const tbody = document.getElementById('supTable');
+  if(!tbody) return;
+  let list = supTickets.slice();
+  if(supFilter !== 'all') list = list.filter(t => t.status === supFilter);
+  document.getElementById('supCount').textContent = list.length;
+
+  if(!list.length){
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text3);">No tickets.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(t => {
+    const u = allUsers.find(x => x.id === t.user_id) || {};
+    const initial = (t.username || u.username || '?').charAt(0).toUpperCase();
+    const unread = t.unread_for_admin ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#F6465D;margin-left:6px;vertical-align:middle;"></span>' : '';
+    const cls = t.status === 'open' ? 'green' : t.status === 'pending' ? 'orange' : t.status === 'resolved' ? 'blue' : 'gray';
+    const when = t.last_reply_at ? new Date(t.last_reply_at).toLocaleString() : '—';
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${initial}</div>
+        <div class="user-info">
+          <div class="user-name">${t.username || '—'}${unread}</div>
+          <div class="user-uid">${t.uid || ''}</div>
+        </div>
+      </div></td>
+      <td><b>${escapeHtmlSup(t.subject)}</b></td>
+      <td><span class="tag ${cls}">${t.status}</span></td>
+      <td>${when}</td>
+      <td class="right">
+        <button class="btn sm primary" onclick="openAdminTicket('${t.id}')">View & Reply</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function openAdminTicket(ticketId){
+  const t = supTickets.find(x => x.id === ticketId);
+  if(!t) return;
+
+  try {
+    await sb.from('support_tickets').update({ unread_for_admin: false }).eq('id', ticketId);
+    t.unread_for_admin = false;
+  } catch(e){ /* silent */ }
+
+  const { data: msgs, error: msgErr } = await sb.from('support_messages')
+    .select('*').eq('ticket_id', ticketId).order('created_at', { ascending: true });
+
+  if(msgErr){
+    console.error('[Support] admin load failed:', msgErr);
+  }
+
+  document.getElementById('modalTitle').textContent = 'Ticket — ' + t.subject;
+  document.getElementById('modalBody').innerHTML = `
+    <div style="background:#F9FAFB;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;">
+      <div><b>${t.username || '—'}</b> · ${t.uid || ''}</div>
+      <div style="color:var(--text2);margin-top:4px;">Created ${new Date(t.created_at).toLocaleString()}</div>
+    </div>
+    <div class="sup-thread-box" id="supAdminThread">
+      ${(msgs || []).length
+        ? msgs.map(m => {
+            const cls = m.sender_type === 'admin' ? 'admin' : 'user';
+            return `<div class="sup-bubble ${cls}">
+              <div>${escapeHtmlSup(m.body).replace(/\n/g, '<br>')}</div>
+              <div class="meta">${cls === 'admin' ? 'You (Admin)' : (m.sender_name || 'User')} · ${new Date(m.created_at).toLocaleString()}</div>
+            </div>`;
+          }).join('')
+        : '<div style="text-align:center;color:var(--text3);padding:20px;font-size:12px;">No messages yet.</div>'
+      }
+    </div>
+    <div class="sup-reply-row">
+      <textarea id="supAdminReply" placeholder="Type your reply…"></textarea>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <button class="btn primary" onclick="sendAdminReply('${t.id}')">Send Reply</button>
+      <button class="btn success" onclick="setTicketStatus('${t.id}','resolved')">Mark Resolved</button>
+      <button class="btn" onclick="setTicketStatus('${t.id}','closed')">Close Ticket</button>
+    </div>
+  `;
+  document.getElementById('modalFoot').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>';
+  document.getElementById('modal').classList.add('on');
+
+  setTimeout(() => {
+    const box = document.getElementById('supAdminThread');
+    if(box) box.scrollTop = box.scrollHeight;
+  }, 50);
+}
+
+async function sendAdminReply(ticketId){
+  const input = document.getElementById('supAdminReply');
+  const body = input.value.trim();
+  if(!body) return toast('Type a message');
+  input.value = '';
+  input.disabled = true;
+  const { error } = await sb.from('support_messages').insert({
+    ticket_id: ticketId,
+    sender_type: 'admin',
+    sender_name: adminUser?.email || 'Admin',
+    body
+  });
+  input.disabled = false;
+  if(error){ input.value = body; return toast('Error: ' + error.message); }
+  toast('Reply sent');
+  closeModal();
+  await loadSupportTickets();
+}
+
+async function setTicketStatus(ticketId, status){
+  const { error } = await sb.from('support_tickets').update({ status, unread_for_admin: false }).eq('id', ticketId);
+  if(error) return toast('Error: ' + error.message);
+  toast('Ticket ' + status);
+  closeModal();
+  await loadSupportTickets();
+}
+
+/* BANNERS */
+async function loadBanners(){
+  const { data, error } = await sb.from('banners').select('*')
+    .order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+  if(error){ banners = []; return; }
+  banners = data || [];
+  document.getElementById('bannersBadge').textContent = banners.filter(b => b.active).length;
+  renderBannerList();
+}
+async function uploadBannerPhoto(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  if(file.size > 5 * 1024 * 1024){ toast('File too large — max 5 MB'); input.value = ''; return; }
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const path = 'banner_' + Date.now() + '_' + Math.random().toString(36).slice(2,8) + '.' + ext;
+  toast('Uploading…');
+  const { error } = await sb.storage.from('home-banners').upload(path, file, { cacheControl: '3600', upsert: false });
+  if(error){ toast('Upload error: ' + error.message); input.value = ''; return; }
+  const { data: pub } = sb.storage.from('home-banners').getPublicUrl(path);
+  const url = pub && pub.publicUrl;
+  if(!url){ toast('Could not get URL'); return; }
+  document.getElementById('bannerImageUrl').value = url;
+  const prev = document.getElementById('bannerPreview');
+  prev.style.backgroundImage = `url('${url}')`;
+  prev.textContent = '';
+  document.getElementById('bannerClear').style.display = 'inline-flex';
+  toast('Image uploaded');
+}
+function clearBannerPhoto(){
+  document.getElementById('bannerImageUrl').value = '';
+  const prev = document.getElementById('bannerPreview');
+  prev.style.backgroundImage = '';
+  prev.textContent = 'Preview';
+  document.getElementById('bannerClear').style.display = 'none';
+  const f = document.getElementById('bannerFile'); if(f) f.value = '';
+}
+async function pushBanner(){
+  const url = (document.getElementById('bannerImageUrl').value || '').trim();
+  const title = (document.getElementById('bannerTitleInput').value || '').trim();
+  const order = parseInt(document.getElementById('bannerOrder').value || '0', 10);
+  if(!url) return toast('Upload an image first');
+  const { error } = await sb.from('banners').insert({
+    image_url: url, title: title || null, sort_order: order, active: true
+  });
+  if(error){ toast('Error: ' + error.message); return; }
+  document.getElementById('bannerTitleInput').value = '';
+  document.getElementById('bannerOrder').value = '0';
+  clearBannerPhoto();
+  toast('Banner added — app will show it shortly');
+}
+async function deleteBanner(id){
+  if(!confirm('Delete this banner?')) return;
+  const { error } = await sb.from('banners').delete().eq('id', id);
+  if(error) return toast('Error: ' + error.message);
+  toast('Deleted');
+}
+async function toggleBanner(id, active){
+  const { error } = await sb.from('banners').update({ active }).eq('id', id);
+  if(error) return toast('Error: ' + error.message);
+  toast(active ? 'Enabled' : 'Disabled');
+}
+function renderBannerList(){
+  const el = document.getElementById('bannerList');
+  if(!el) return;
+  document.getElementById('bannerCount').textContent = banners.length;
+  if(!banners.length){
+    el.innerHTML = '<div style="text-align:center;color:var(--text3);padding:40px;font-size:13px;">No banners yet. Upload one above.</div>';
+    return;
+  }
+  el.innerHTML = banners.map(b => `
+    <div style="background:#F9FAFB;border-radius:8px;padding:12px;margin-bottom:10px;display:flex;align-items:center;gap:12px;
+      ${b.active ? '' : 'opacity:.5;'}">
+      <div style="width:100px;height:64px;border-radius:6px;background-image:url('${b.image_url}');
+        background-size:cover;background-position:center;background-color:#EEE;flex-shrink:0;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:13px;">${b.title || '<em style="color:#999;font-weight:400;">Untitled</em>'}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px;">Order: ${b.sort_order} · ${b.active ? 'Active' : 'Hidden'}</div>
+      </div>
+      <button class="btn sm" onclick="toggleBanner('${b.id}', ${!b.active})">${b.active ? 'Hide' : 'Show'}</button>
+      <button class="btn sm danger" onclick="deleteBanner('${b.id}')">Delete</button>
+    </div>
+  `).join('');
+}
+
+/* DEPOSITS */
+async function loadDeposits(){
+  const { data, error } = await sb.from('deposits').select('*').order('created_at', { ascending: false }).limit(500);
+  if(error){ deposits = []; }
+  else { deposits = data || []; }
+  document.getElementById('depositsBadge').textContent = deposits.filter(d => d.status === 'pending').length;
+  renderDeposits();
+  updateStats();
+  renderDashboardCharts();
+}
+
+function getDepAddrFor(uid){
+  if(manualDepositAddress) return manualDepositAddress;
+  const u = allUsers.find(x => x.id === uid);
+  return (u && u.derived_eth_address) ? u.derived_eth_address : '';
+}
+
+function renderDeposits(){
+  const pending = deposits.filter(d => d.status === 'pending');
+  document.getElementById('pendingDepCount').textContent = pending.length;
+
+  const banner = document.getElementById('depOverrideBanner');
+  if(banner){
+    banner.style.display = manualDepositAddress ? 'block' : 'none';
+    const a = document.getElementById('depOverrideAddr');
+    if(a) a.textContent = manualDepositAddress;
+  }
+
+  const pendingBody = document.getElementById('depositsPendingTable');
+  const allBody = document.getElementById('depositsAllTable');
+  if(!pendingBody || !allBody) return;
+
+  if(!pending.length){
+    pendingBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">No pending deposits.</td></tr>';
+  } else {
+    pendingBody.innerHTML = pending.map(d => {
+      const addr = getDepAddrFor(d.user_id);
+      const addrBtn = addr
+        ? `<button class="btn sm" onclick="showDepositAddress('${addr}', '${(d.username || '').replace(/'/g,"\\'")}', ${Number(d.amount||0)})">View Address</button>`
+        : '<span style="color:var(--text3);font-size:11px;">Not assigned</span>';
+      return `<tr>
+        <td><div class="user-cell">
+          <div class="user-av">${(d.username || '?')[0].toUpperCase()}</div>
+          <div class="user-info">
+            <div class="user-name">${d.username || '—'}</div>
+            <div class="user-uid">${d.uid || ''}</div>
+          </div>
+        </div></td>
+        <td class="right"><b>$${Number(d.amount || 0).toFixed(2)}</b></td>
+        <td><span class="tag gray">${d.network || 'ERC20'}</span></td>
+        <td>${addrBtn}</td>
+        <td>${new Date(d.created_at).toLocaleString()}</td>
+        <td class="right">
+          <button class="btn sm success" onclick="approveDeposit('${d.id}')">Approve</button>
+          <button class="btn sm danger" onclick="rejectDeposit('${d.id}')">Reject</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  if(!deposits.length){
+    allBody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text3);">No deposits yet.</td></tr>';
+    return;
+  }
+  allBody.innerHTML = deposits.map(d => {
+    const cls = d.status === 'approved' ? 'green' : d.status === 'rejected' ? 'red' : 'orange';
+    const addr = getDepAddrFor(d.user_id);
+    const addrBtn = addr
+      ? `<button class="btn sm" onclick="showDepositAddress('${addr}', '${(d.username || '').replace(/'/g,"\\'")}', ${Number(d.amount||0)})">View</button>`
+      : '<span style="color:var(--text3);font-size:11px;">—</span>';
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${(d.username || '?')[0].toUpperCase()}</div>
+        <div class="user-info"><div class="user-name">${d.username || '—'}</div><div class="user-uid">${d.uid || ''}</div></div>
+      </div></td>
+      <td class="right"><b>$${Number(d.amount || 0).toFixed(2)}</b></td>
+      <td><span class="tag gray">${d.network || 'ERC20'}</span></td>
+      <td>${addrBtn}</td>
+      <td><span class="tag ${cls}">${d.status}</span></td>
+      <td>${new Date(d.created_at).toLocaleString()}</td>
+      <td>${d.approved_at ? new Date(d.approved_at).toLocaleString() : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function showDepositAddress(addr, username, amount){
+  document.getElementById('modalTitle').textContent = 'Deposit Address';
+  document.getElementById('modalBody').innerHTML = `
+    <div style="background:#F9FAFB;border-radius:8px;padding:14px;margin-bottom:14px;">
+      <div style="font-size:11px;color:var(--text2);font-weight:600;">User</div>
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px;">${username || '—'}</div>
+      <div style="font-size:11px;color:var(--text2);font-weight:600;">Amount requested</div>
+      <div style="font-weight:700;font-size:14px;">$${Number(amount || 0).toFixed(2)} USDT</div>
+    </div>
+    <div style="display:flex;justify-content:center;margin-bottom:14px;">
+      <img id="depQr" src="" width="200" height="200"
+        style="border-radius:12px;border:4px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.1);background:#fff;">
+    </div>
+    <div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:6px;">ERC20 Address</div>
+    <div style="background:#F9FAFB;border-radius:8px;padding:12px 14px;
+      font-family:'Courier New',monospace;font-size:12px;color:var(--blue);word-break:break-all;
+      cursor:pointer;" onclick="copyText('${addr}')" title="Click to copy">
+      ${addr}
+    </div>
+    <div style="text-align:center;margin-top:12px;">
+      <button class="btn primary" onclick="copyText('${addr}')">Copy Address</button>
+      <a class="btn" style="margin-left:8px;" target="_blank"
+        href="https://etherscan.io/address/${addr}">View on Etherscan</a>
+    </div>
+  `;
+  document.getElementById('modalFoot').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>';
+  document.getElementById('modal').classList.add('on');
+  const qr = document.getElementById('depQr');
+  if(qr) qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(addr);
+}
+
+async function approveDeposit(id){
+  const d = deposits.find(x => x.id === id);
+  if(!d) return toast('Deposit not found');
+  if(!confirm(`Approve deposit of $${Number(d.amount).toFixed(2)} for ${d.username}?`)) return;
+
+  const { data: prof, error: pErr } = await sb.from('profiles').select('balance').eq('id', d.user_id).single();
+  if(pErr) return toast('Error reading balance: ' + pErr.message);
+  const newBal = Number(prof?.balance || 0) + Number(d.amount);
+
+  const { data: upd, error: bErr } = await sb.from('profiles')
+    .update({ balance: newBal }).eq('id', d.user_id).select('id, balance');
+  if(bErr) return toast('Balance update error: ' + bErr.message);
+  if(!upd || !upd.length) return toast('❌ Balance update blocked — check RLS on profiles');
+
+  const { error: dErr } = await sb.from('deposits').update({
+    status: 'approved', approved_at: new Date().toISOString(), approved_by: adminUser?.email || 'admin'
+  }).eq('id', id);
+  if(dErr) return toast('Deposit status error: ' + dErr.message);
+
+  toast(`✓ Approved $${Number(d.amount).toFixed(2)} — new balance $${newBal.toFixed(2)}`);
+  loadDeposits();
+  loadUsers();
+}
+async function rejectDeposit(id){
+  const d = deposits.find(x => x.id === id);
+  if(!d) return;
+  if(!confirm('Reject this deposit?')) return;
+  const { error } = await sb.from('deposits').update({
+    status: 'rejected', approved_at: new Date().toISOString(), approved_by: adminUser?.email || 'admin'
+  }).eq('id', id);
+  if(error) return toast('Error: ' + error.message);
+  toast('Deposit rejected');
+  loadDeposits();
+}
+
+/* WITHDRAWALS */
+async function loadWithdrawals(){
+  const { data, error } = await sb.from('withdrawals').select('*').order('created_at', { ascending: false }).limit(500);
+  if(error){ withdrawals = []; }
+  else { withdrawals = data || []; }
+  document.getElementById('withdrawalsBadge').textContent = withdrawals.filter(w => w.status === 'pending').length;
+  renderWithdrawals();
+  updateStats();
+  renderDashboardCharts();
+}
+function renderWithdrawals(){
+  const pending = withdrawals.filter(w => w.status === 'pending');
+  document.getElementById('pendingWdCount').textContent = pending.length;
+  const pendingBody = document.getElementById('withdrawalsPendingTable');
+  const allBody = document.getElementById('withdrawalsAllTable');
+  if(!pendingBody || !allBody) return;
+
+  if(!pending.length){
+    pendingBody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text3);">No pending withdrawals.</td></tr>';
+  } else {
+    pendingBody.innerHTML = pending.map(w => {
+      const addr = w.address || '';
+      const addrShort = addr.slice(0, 10) + '…' + addr.slice(-6);
+      return `<tr>
+        <td><div class="user-cell">
+          <div class="user-av">${(w.username || '?')[0].toUpperCase()}</div>
+          <div class="user-info"><div class="user-name">${w.username || '—'}</div><div class="user-uid">${w.uid || ''}</div></div>
+        </div></td>
+        <td class="right"><b>$${Number(w.amount || 0).toFixed(2)}</b></td>
+        <td><span class="mono" style="cursor:pointer;color:var(--blue);" onclick="copyText('${addr}')" title="${addr}">${addrShort}</span></td>
+        <td>${new Date(w.created_at).toLocaleString()}</td>
+        <td class="right">
+          <button class="btn sm success" onclick="approveWithdraw('${w.id}')">Approve</button>
+          <button class="btn sm danger" onclick="rejectWithdraw('${w.id}')">Reject</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  if(!withdrawals.length){
+    allBody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">No withdrawals yet.</td></tr>';
+    return;
+  }
+  allBody.innerHTML = withdrawals.map(w => {
+    const cls = w.status === 'approved' ? 'green' : w.status === 'rejected' ? 'red' : 'orange';
+    const addr = w.address || '';
+    const addrShort = addr ? addr.slice(0, 8) + '…' + addr.slice(-6) : '—';
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${(w.username || '?')[0].toUpperCase()}</div>
+        <div class="user-info"><div class="user-name">${w.username || '—'}</div><div class="user-uid">${w.uid || ''}</div></div>
+      </div></td>
+      <td class="right"><b>$${Number(w.amount || 0).toFixed(2)}</b></td>
+      <td><span class="mono">${addrShort}</span></td>
+      <td><span class="tag ${cls}">${w.status}</span></td>
+      <td>${new Date(w.created_at).toLocaleString()}</td>
+      <td>${w.approved_at ? new Date(w.approved_at).toLocaleString() : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+async function approveWithdraw(id){
+  const w = withdrawals.find(x => x.id === id);
+  if(!w) return toast('Not found');
+  if(!confirm(`Approve withdrawal of $${Number(w.amount).toFixed(2)}?\n\nMake sure you've sent USDT to:\n${w.address}\n\n(Balance was already deducted at request time.)`)) return;
+  const { error } = await sb.from('withdrawals').update({
+    status: 'approved', approved_at: new Date().toISOString(), approved_by: adminUser?.email || 'admin'
+  }).eq('id', id);
+  if(error) return toast('Error: ' + error.message);
+  toast('Withdrawal approved');
+  loadWithdrawals();
+}
+async function rejectWithdraw(id){
+  const w = withdrawals.find(x => x.id === id);
+  if(!w) return toast('Not found');
+  if(!confirm(`Reject and REFUND $${Number(w.amount).toFixed(2)} to ${w.username}?`)) return;
+
+  const { data: prof } = await sb.from('profiles').select('balance, total_withdrawn').eq('id', w.user_id).single();
+  const newBal = Number(prof?.balance || 0) + Number(w.amount);
+  const newWithdrawn = Math.max(0, Number(prof?.total_withdrawn || 0) - Number(w.amount));
+
+  const { data: upd, error: bErr } = await sb.from('profiles')
+    .update({ balance: newBal, total_withdrawn: newWithdrawn }).eq('id', w.user_id).select('id, balance');
+  if(bErr) return toast('Refund error: ' + bErr.message);
+  if(!upd || !upd.length) return toast('❌ Refund blocked — check RLS on profiles');
+
+  const { error } = await sb.from('withdrawals').update({
+    status: 'rejected', approved_at: new Date().toISOString(), approved_by: adminUser?.email || 'admin'
+  }).eq('id', id);
+  if(error) return toast('Error: ' + error.message);
+  toast(`✓ Refunded $${Number(w.amount).toFixed(2)} to ${w.username}`);
+  loadWithdrawals();
+  loadUsers();
+}
+
+/* USERS + KYC */
+let filterQuery = '';
+function filterUserWallets(v){ filterQuery = v; renderUserWallets(); }
+function renderUserWallets(){
+  const tbody = document.getElementById('userWalletsTable');
+  if(!tbody) return;
+  const pendingCount = allUsers.filter(u => !u.derived_eth_address).length;
+  const countEl = document.getElementById('pendingAddressCount');
+  if(countEl){
+    countEl.textContent = pendingCount ? (pendingCount + ' waiting') : 'All have addresses';
+    countEl.style.color = pendingCount ? 'var(--orange)' : 'var(--green)';
+  }
+  let list = allUsers.slice();
+  if(filterQuery){
+    const q = filterQuery.toLowerCase();
+    list = list.filter(u =>
+      (u.username || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      (u.uid || '').toLowerCase().includes(q));
+  }
+  document.getElementById('uwCount').textContent = list.length + ' users';
+  if(!list.length){
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:60px;">No users yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(u => {
+    const addr = u.derived_eth_address || '';
+    const addrShort = addr ? addr.slice(0, 10) + '…' + addr.slice(-6) : '—';
+    const idx = (u.derivation_index === null || u.derivation_index === undefined) ? '—' : '#' + u.derivation_index;
+    const bal = Number(u.balance || 0).toFixed(2);
+    return `<tr>
+      <td><div class="user-cell">
+        <div class="user-av">${(u.username || '?')[0].toUpperCase()}</div>
+        <div class="user-info">
+          <div class="user-name">${u.username || '—'}</div>
+          <div class="user-email">${u.email || '—'}</div>
+          <div class="user-uid">${u.uid || ''} · $${bal}</div>
+        </div>
+      </div></td>
+      <td><span class="tag gray">${idx}</span></td>
+      <td>${addr ? `<span class="mono" onclick="copyText('${addr}')" style="cursor:pointer;color:var(--blue);">${addrShort}</span>` : '<span style="color:var(--text3);font-size:11px;">Pending</span>'}</td>
+      <td><span class="tag ${u.kyc_status === 'verified' ? 'green' : u.kyc_status === 'pending' ? 'orange' : u.kyc_status === 'rejected' ? 'red' : 'gray'}">${u.kyc_status || 'none'}</span></td>
+      <td>${u.created_at ? new Date(u.created_at).toLocaleString() : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+function copyText(text){ if(navigator.clipboard) navigator.clipboard.writeText(text); toast('Copied'); }
+
+function setKycFilter(f){
+  kycFilter = f;
+  ['All','Pending','Verified','Rejected'].forEach(x => {
+    const btn = document.getElementById('kycFilter' + x);
+    if(btn) btn.classList.toggle('primary', x.toLowerCase() === f);
+  });
+  renderKyc();
+}
+
+function renderKyc(){
+  const tbody = document.getElementById('kycTable');
+  if(!tbody) return;
+  const pending = allUsers.filter(u => u.kyc_status === 'pending').length;
+  document.getElementById('kycBadge').textContent = pending;
+  if(!allUsers.length){
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;">No users yet.</td></tr>';
+    return;
+  }
+  let list = allUsers.slice();
+  if(kycFilter !== 'all') list = list.filter(u => (u.kyc_status || 'none') === kycFilter);
+  if(!list.length){
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text3);">No ' + kycFilter + ' users.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(u => {
+    const hasDocs = u.kyc_data && (u.kyc_data.frontUrl || u.kyc_data.selfieUrl);
+    return `
+      <tr>
+        <td><div class="user-cell">
+          <div class="user-av">${(u.username || '?')[0].toUpperCase()}</div>
+          <div class="user-info">
+            <div class="user-name">${u.username || '—'}</div>
+            <div class="user-email">${u.email || '—'}</div>
+          </div>
+        </div></td>
+        <td><span class="tag ${u.kyc_status === 'verified' ? 'green' : u.kyc_status === 'pending' ? 'orange' : u.kyc_status === 'rejected' ? 'red' : 'gray'}">${u.kyc_status || 'none'}</span></td>
+        <td class="right">
+          ${hasDocs ? `<button class="btn sm primary" onclick="viewKycDocs('${u.id}')">View documents</button>` : `<span style="color:var(--text3);font-size:11px;">No docs</span>`}
+        </td>
+        <td class="right">
+          ${u.kyc_status === 'pending' ? `
+            <button class="btn sm success" onclick="approveKyc('${u.id}')">Approve</button>
+            <button class="btn sm danger" onclick="rejectKyc('${u.id}')">Reject</button>
+          ` : (u.kyc_status === 'verified' || u.kyc_status === 'rejected') ? `
+            <button class="btn sm" onclick="resetKyc('${u.id}')">Reset</button>
+          ` : '—'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function approveKyc(userId){
+  const u = allUsers.find(x => x.id === userId);
+  const { data, error } = await sb
+    .from('profiles')
+    .update({ kyc_status: 'verified' })
+    .eq('id', userId)
+    .select('id, kyc_status');
+
+  if(error){ return toast('Error: ' + error.message); }
+  if(!data || !data.length){
+    return toast('❌ Update blocked — check RLS on profiles table');
+  }
+  toast('✓ ' + (u?.username || 'User') + ' verified');
+  await loadUsers();
+  renderKyc();
+  renderUserWallets();
+}
+
+async function rejectKyc(userId){
+  const u = allUsers.find(x => x.id === userId);
+  const { data, error } = await sb
+    .from('profiles')
+    .update({ kyc_status: 'rejected' })
+    .eq('id', userId)
+    .select('id, kyc_status');
+
+  if(error){ return toast('Error: ' + error.message); }
+  if(!data || !data.length){
+    return toast('❌ Update blocked — check RLS on profiles table');
+  }
+  toast('✗ ' + (u?.username || 'User') + ' rejected');
+  await loadUsers();
+  renderKyc();
+  renderUserWallets();
+}
+
+async function resetKyc(userId){
+  if(!confirm('Reset this user\'s KYC? They will need to resubmit.')) return;
+  const { data, error } = await sb
+    .from('profiles')
+    .update({ kyc_status: 'none', kyc_data: null })
+    .eq('id', userId)
+    .select('id, kyc_status');
+
+  if(error){ return toast('Error: ' + error.message); }
+  if(!data || !data.length){
+    return toast('❌ Reset blocked — check RLS on profiles table');
+  }
+  toast('KYC reset — user must resubmit');
+  await loadUsers();
+  renderKyc();
+}
+
+function viewKycDocs(userId){
+  const u = allUsers.find(x => x.id === userId);
+  if(!u){ toast('User not found'); return; }
+  const d = u.kyc_data || {};
+  document.getElementById('modalTitle').textContent = 'KYC — ' + (u.username || '');
+  if(!d.frontUrl && !d.selfieUrl){
+    document.getElementById('modalBody').innerHTML = '<div style="text-align:center;color:var(--text3);padding:40px;">No documents uploaded yet.</div>';
+    document.getElementById('modalFoot').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>';
+    document.getElementById('modal').classList.add('on');
+    return;
+  }
+  document.getElementById('modalBody').innerHTML = `
+    <div style="background:#F9FAFB;border-radius:8px;padding:14px;margin-bottom:16px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div><div style="font-size:11px;color:var(--text2);font-weight:600;">Full name</div><div style="font-weight:700;font-size:13.5px;margin-top:2px;">${d.fullName || '—'}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);font-weight:600;">Country</div><div style="font-weight:700;font-size:13.5px;margin-top:2px;">${d.country || '—'}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);font-weight:600;">Document type</div><div style="font-weight:700;font-size:13.5px;margin-top:2px;">${(d.idType || '—').toUpperCase()}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);font-weight:600;">ID number</div><div style="font-weight:700;font-size:13.5px;margin-top:2px;">${d.idNumber || '—'}</div></div>
+      </div>
+    </div>
+    ${d.frontUrl ? `<div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:8px;">📄 Front of ID</div><div style="border-radius:8px;overflow:hidden;margin-bottom:18px;background:#000;"><img id="kycFrontImg" src="" style="width:100%;display:block;cursor:zoom-in;" onclick="window.open(this.src,'_blank')"></div>` : ''}
+    ${d.selfieUrl ? `<div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:8px;">🤳 Selfie with ID</div><div style="border-radius:8px;overflow:hidden;margin-bottom:18px;background:#000;"><img id="kycSelfieImg" src="" style="width:100%;display:block;cursor:zoom-in;" onclick="window.open(this.src,'_blank')"></div>` : ''}
+  `;
+  document.getElementById('modalFoot').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>';
+  document.getElementById('modal').classList.add('on');
+
+  async function loadSignedKycUrls(){
+    try {
+      const parsePath = (url) => {
+        if(!url) return null;
+        const parts = url.split('/kyc-documents/');
+        return parts.length > 1 ? decodeURIComponent(parts[1]) : null;
+      };
+
+      const frontPath = parsePath(d.frontUrl);
+      if(frontPath){
+        const { data: fData, error: fErr } = await sb.storage.from('kyc-documents').createSignedUrl(frontPath, 300);
+        if(!fErr && fData?.signedUrl){
+          const img = document.getElementById('kycFrontImg');
+          if(img) img.src = fData.signedUrl;
+        }
+      }
+
+      const selfiePath = parsePath(d.selfieUrl);
+      if(selfiePath){
+        const { data: sData, error: sErr } = await sb.storage.from('kyc-documents').createSignedUrl(selfiePath, 300);
+        if(!sErr && sData?.signedUrl){
+          const img = document.getElementById('kycSelfieImg');
+          if(img) img.src = sData.signedUrl;
+        }
+      }
+    } catch(e){ console.warn('KYC signed URL error:', e); }
+  }
+  loadSignedKycUrls();
+}
+
+/* APP STATS */
+async function loadAppStatsAdmin(){
+  try {
+    const { data } = await sb.from('config').select('value').eq('key', 'app_stats').maybeSingle();
+    let s = { totalPnl: 0, partner: 0, todayPnl: 0, bottom: 0 };
+    if(data && data.value){ try { s = JSON.parse(data.value); } catch(e){} }
+    document.getElementById('stTotalPnl').value = Number(s.totalPnl || 0).toFixed(2);
+    document.getElementById('stPartner').value = Number(s.partner || 0).toFixed(2);
+    document.getElementById('stTodayPnl').value = Number(s.todayPnl || 0).toFixed(2);
+    document.getElementById('stBottom').value = Number(s.bottom || 0).toFixed(2);
+  } catch(e){}
+}
+async function saveAppStats(){
+  const s = {
+    totalPnl: parseFloat(document.getElementById('stTotalPnl').value || '0'),
+    partner: parseFloat(document.getElementById('stPartner').value || '0'),
+    todayPnl: parseFloat(document.getElementById('stTodayPnl').value || '0'),
+    bottom: parseFloat(document.getElementById('stBottom').value || '0')
+  };
+  const { error } = await sb.from('config').upsert({
+    key: 'app_stats', value: JSON.stringify(s), updated_at: new Date().toISOString()
+  });
+  if(error){ toast('Error: ' + error.message); return; }
+  toast('Stats saved');
+}
+
+/* MISC */
+function closeModal(){ document.getElementById('modal').classList.remove('on'); }
+document.getElementById('modal').addEventListener('click', e => { if(e.target.id === 'modal') closeModal(); });
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 3500);
+}
+
+/* BOOT */
+(async function boot(){
+  document.getElementById('loginPassword').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+  const { data } = await sb.auth.getSession();
+  if(data && data.session && data.session.user && data.session.user.email === cfg.ADMIN_EMAIL){
+    adminUser = data.session.user;
+    showApp();
+    return;
+  }
+  document.getElementById('loginWrap').style.display = 'flex';
+})();
+</script>
+</body>
+</html>
