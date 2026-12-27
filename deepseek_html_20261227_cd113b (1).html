@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NexTrade — Simulation Crypto Exchange</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+    <script src="supabase-config.js"></script>
+    <style>
+        /* ===================== 1. TOKENS ===================== */
+        :root, :root[data-theme="dark"] {
+            --bg-canvas:#0B0E11;--bg-app:#0B0E11;--bg-surface:#12161C;--bg-card:#12161C;--bg-muted:#181D25;
+            --bg-mint-tint:linear-gradient(180deg,#0F1A20 0%,#0B1218 55%,#0B0E11 100%);
+            --text-primary:#FFFFFF;--text-secondary:#8B95A5;--text-muted:#5E6673;
+            --green-primary:#0ECB81;--green-vibrant:#0ECB81;--green-dark:#0BB574;
+            --green-soft:rgba(14,203,129,.14);--green-book-bg:rgba(14,203,129,.12);
+            --red-primary:#F6465D;--red-dark:#dc2626;--red-soft:rgba(246,70,93,.14);--red-book-bg:rgba(246,70,93,.12);
+            --border-light:#1E242C;--border-subtle:#1E242C;
+            --shadow-card:0 2px 10px rgba(0,0,0,.35);--shadow-frame:0 22px 60px rgba(0,0,0,.6);
+            --radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-pill:9999px;
+            --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+            --font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+        }
+        :root[data-theme="light"] {
+            --bg-canvas:#eef2f0;--bg-app:#ffffff;--bg-surface:#f7faf8;--bg-card:#ffffff;--bg-muted:#f1f5f3;
+            --bg-mint-tint:linear-gradient(180deg,#dcfce7 0%,#effdf5 42%,#ffffff 100%);
+            --text-primary:#0f172a;--text-secondary:#475569;--text-muted:#64748b;
+            --green-primary:#16a34a;--green-vibrant:#10b981;--green-dark:#15803d;
+            --green-soft:rgba(22,163,74,.12);--green-book-bg:rgba(16,185,129,.12);
+            --red-primary:#ef4444;--red-dark:#dc2626;--red-soft:rgba(239,68,68,.12);--red-book-bg:rgba(239,68,68,.12);
+            --border-light:#e2e8f0;--border-subtle:#eef2f6;
+            --shadow-card:0 2px 10px rgba(15,23,42,.04);--shadow-frame:0 22px 60px rgba(15,23,42,.14);
+        }
+        * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+        html, body { min-height:100%; font-family:var(--font-sans); color:var(--text-primary); background:var(--bg-canvas); line-height:1.4; }
+        body { display:flex; justify-content:center; align-items:flex-start; }
+        .tabular { font-variant-numeric:tabular-nums; font-family:var(--font-mono); }
+
+        /* ===================== 2. SHELL ===================== */
+        .app-shell { width:100%; max-width:100%; min-height:100vh; background:var(--bg-app); color:var(--text-primary); position:relative; display:flex; flex-direction:column; overflow-x:hidden; }
+        .app-main { flex:1; width:100%; padding-bottom:78px; }
+        .view-section { display:none; animation:fadeIn .16s ease-out; }
+        .view-section.active { display:block; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(3px);} to{opacity:1;transform:translateY(0);} }
+
+        /* ===================== 3. TOP HEADER ===================== */
+        .top-header-wrap { background:var(--bg-mint-tint); padding:10px 14px 8px; position:sticky; top:0; z-index:30; backdrop-filter:blur(8px); width:100%; }
+        .top-header { display:flex; align-items:center; gap:8px; width:100%; max-width:1440px; margin:0 auto; }
+        .avatar-btn { width:34px;height:34px; border-radius:var(--radius-pill); background:var(--bg-card); border:1.5px solid var(--green-primary); display:flex;align-items:center;justify-content:center; cursor:pointer; flex-shrink:0; }
+        .search-pill { flex:1;height:34px; background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-pill); display:flex; align-items:center; padding:0 10px; gap:6px; }
+        .search-pill input { flex:1;border:none;outline:none;background:transparent; font-size:12px; color:var(--text-primary); min-width:0; }
+        .search-pill input::placeholder { color:var(--text-muted); }
+        .icon-btn { width:30px;height:30px; border-radius:var(--radius-pill); border:none; background:transparent; color:var(--text-primary); display:flex;align-items:center;justify-content:center; cursor:pointer; position:relative; flex-shrink:0; transition:background .15s; }
+        .icon-btn:hover { background:var(--bg-muted); }
+        .lang-badge { font-size:9px;font-weight:700; padding:1px 3px; border-radius:4px; background:var(--green-soft); color:var(--green-primary); margin-left:1px; }
+        .notif-dot { position:absolute; top:5px; right:5px; width:6px; height:6px; border-radius:50%; background:var(--red-primary); }
+
+        /* ===================== 4. HOME ===================== */
+        .hero-card { padding:8px 14px 12px; }
+        .hero-asset-box { background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-lg); padding:14px; box-shadow:var(--shadow-card); }
+        .hero-label-row { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary); margin-bottom:4px; }
+        .eye-btn { border:none;background:transparent; color:var(--text-muted); cursor:pointer; display:inline-flex; align-items:center; padding:2px; }
+        .hero-balance { font-size:23px;font-weight:800; color:var(--text-primary); letter-spacing:-.02em; line-height:1.25; word-break:break-all; }
+        .hero-approx { font-size:12px;color:var(--text-muted); margin-top:2px; }
+        .hero-actions { display:block; margin-top:12px; }
+        .hero-actions .btn-pill { width:100%; }
+        .btn-pill { height:36px;border-radius:var(--radius-pill); font-size:13px;font-weight:600; display:inline-flex;align-items:center;justify-content:center;gap:6px; cursor:pointer; border:none; transition:transform .1s, filter .15s; }
+        .btn-pill:active { transform:scale(.98); }
+        .btn-secondary-pill { background:var(--bg-muted); color:var(--text-primary); border:1px solid var(--border-light); }
+        .btn-primary-pill { background:linear-gradient(135deg,#0ECB81 0%,#0BB574 100%); color:#04160f; font-weight:700; box-shadow:0 4px 12px rgba(14,203,129,.25); }
+
+        .quick-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px 6px; padding:10px 12px 14px; }
+        .quick-item { display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; border:none; background:transparent; padding:4px 2px; border-radius:var(--radius-sm); transition:background .15s; }
+        .quick-item:hover { background:var(--bg-surface); }
+        .quick-icon-box { width:40px;height:40px; border-radius:12px; background:var(--bg-card); border:1px solid var(--border-light); color:var(--green-primary); display:flex;align-items:center;justify-content:center; }
+        .quick-label { font-size:11px;color:var(--text-primary); text-align:center; font-weight:500; }
+
+        .promo-split { display:grid; grid-template-columns:1.15fr .85fr; gap:8px; padding:0 14px 10px; }
+        .promo-left { background:linear-gradient(135deg,#064e3b 0%,#047857 55%,#059669 100%); border-radius:var(--radius-md); padding:12px; color:#fff; display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; cursor:pointer; }
+        .promo-left .script-tag { font-size:11px;color:#a7f3d0; font-style:italic; }
+        .promo-left .brand-title { font-size:18px;font-weight:800; letter-spacing:-.02em; line-height:1.15; }
+        .promo-left .sub-pill { display:inline-block; background:rgba(0,0,0,.35); color:#fef08a; font-size:9px;font-weight:600; padding:2px 6px; border-radius:4px; margin-top:4px; width:fit-content; }
+        .promo-left .features-mini { font-size:10px;color:#ecfdf5; margin-top:6px; line-height:1.3; }
+        .promo-right { display:flex; flex-direction:column; gap:8px; }
+        .promo-welfare { flex:1; background:linear-gradient(135deg,#0ECB81 0%,#0a9e63 100%); border-radius:var(--radius-md); padding:10px; color:#fff; cursor:pointer; display:flex; flex-direction:column; justify-content:center; }
+        .promo-welfare .w-title { font-size:13px;font-weight:700; }
+        .promo-welfare .w-sub { font-size:10px;color:#dcfce7; margin-top:2px; }
+        .promo-cbt { background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:8px 10px; display:flex; align-items:center; gap:8px; cursor:pointer; }
+        .cbt-badge { width:28px;height:28px; border-radius:50%; background:#0284c7; color:#fff; font-weight:800; font-size:13px; display:flex;align-items:center;justify-content:center; flex-shrink:0; }
+
+        .ticker-bar { display:flex; align-items:center; gap:8px; padding:7px 14px; background:var(--bg-surface); border-top:1px solid var(--border-subtle); border-bottom:1px solid var(--border-subtle); font-size:11.5px; color:var(--text-primary); }
+        .ticker-marquee { flex:1; overflow:hidden; white-space:nowrap; position:relative; }
+        .ticker-track { display:inline-block; padding-left:100%; animation:marqueeScroll 18s linear infinite; }
+        .ticker-track:hover { animation-play-state:paused; }
+        @keyframes marqueeScroll { 0%{transform:translateX(0);} 100%{transform:translateX(-100%);} }
+
+        .section-heading { font-size:14px;font-weight:700; color:var(--text-primary); padding:12px 14px 8px; display:flex; align-items:center; justify-content:space-between; }
+        .featured-3-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:0 14px 10px; }
+        .feat-3-card { background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:10px 8px; text-align:center; cursor:pointer; transition:border-color .15s, transform .12s; }
+        .feat-3-card:hover { border-color:var(--green-primary); transform:translateY(-1px); }
+        .feat-3-pair { font-size:11.5px;font-weight:700; color:var(--text-primary); display:flex; align-items:center; justify-content:center; gap:4px; margin-bottom:4px; }
+        .coin-dot { width:15px;height:15px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:9px;font-weight:800; color:#fff; }
+        .feat-3-price { font-size:13px;font-weight:700; color:var(--text-primary); }
+        .feat-3-chg { font-size:11px;font-weight:600; margin-top:2px; }
+        .pos { color:var(--green-primary); }
+        .neg { color:var(--red-primary); }
+
+        .home-filter-tabs { display:flex; gap:14px; padding:8px 14px 6px; border-bottom:1px solid var(--border-subtle); overflow-x:auto; }
+        .filter-tab-btn { border:none;background:transparent; font-size:12.5px;font-weight:600; color:var(--text-muted); padding-bottom:6px; cursor:pointer; white-space:nowrap; position:relative; }
+        .filter-tab-btn.active { color:var(--text-primary); }
+        .filter-tab-btn.active::after { content:""; position:absolute; bottom:0; left:15%; right:15%; height:2.5px; background:var(--green-primary); border-radius:2px; }
+
+        .home-pairs-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; padding:10px 14px; }
+        .home-pair-card { background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; transition:border-color .15s; }
+        .home-pair-card:hover { border-color:var(--green-primary); }
+        .home-pair-sym { font-size:12px;font-weight:700; color:var(--text-primary); }
+        .home-pair-price { font-size:13px;font-weight:700; margin-top:2px; }
+        .home-pair-chg { font-size:11px;font-weight:600; margin-top:1px; }
+        .star-check-btn { width:24px;height:24px; border-radius:6px; border:none; background:var(--green-primary); color:#04160f; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; font-size:12px;font-weight:800; }
+        .star-check-btn.unfav { background:var(--bg-muted); color:var(--text-muted); }
+
+        /* ===================== 5. MARKETS ===================== */
+        .mkt-cat-strip { display:flex; gap:14px; padding:10px 14px 6px; overflow-x:auto; border-bottom:1px solid var(--border-subtle); }
+        .mkt-cat-btn { border:none;background:transparent; font-size:13px;font-weight:600; color:var(--text-muted); padding-bottom:6px; cursor:pointer; white-space:nowrap; position:relative; }
+        .mkt-cat-btn.active { color:var(--text-primary); font-weight:700; }
+        .mkt-cat-btn.active::after { content:""; position:absolute; bottom:0; left:20%; right:20%; height:2.5px; background:var(--green-primary); border-radius:2px; }
+        .mkt-subpills-row { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; gap:8px; }
+        .mkt-subpills { display:flex; gap:6px; overflow-x:auto; }
+        .subpill-btn { border:1px solid var(--border-light); background:var(--bg-surface); color:var(--text-secondary); font-size:11.5px;font-weight:600; padding:4px 10px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+        .subpill-btn.active { background:var(--green-primary); color:#04160f; border-color:var(--green-primary); }
+        .mkt-table-head { display:grid; grid-template-columns:1.2fr 1.15fr .85fr; padding:6px 14px; font-size:11px; color:var(--text-muted); border-bottom:1px solid var(--border-subtle); user-select:none; }
+        .sort-col { cursor:pointer; display:inline-flex; align-items:center; gap:3px; }
+        .sort-col.right { justify-content:flex-end; }
+        .mkt-row { display:grid; grid-template-columns:1.2fr 1.15fr .85fr; align-items:center; padding:11px 14px; border-bottom:1px solid var(--border-subtle); cursor:pointer; transition:background .12s; }
+        .mkt-row:hover { background:var(--bg-surface); }
+        .mkt-sym-main { font-size:13.5px;font-weight:700; color:var(--text-primary); }
+        .mkt-sym-sub { font-size:11px; color:var(--text-muted); }
+        .mkt-price-main { font-size:13px;font-weight:700; text-align:right; }
+        .mkt-price-sub { font-size:10.5px; color:var(--text-muted); text-align:right; }
+        .pct-badge { padding:5px 6px; border-radius:6px; font-size:11.5px;font-weight:700; text-align:center; color:#fff; min-width:66px; justify-self:end; }
+        .pct-badge.up { background:var(--green-primary); color:#04160f; }
+        .pct-badge.down { background:var(--red-primary); }
+
+        /* ===================== 6. FUTURES ===================== */
+        .trade-top-bar { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--border-subtle); background:var(--bg-card); }
+        .pair-trigger { border:none;background:transparent; display:flex; align-items:center; gap:5px; font-size:16px;font-weight:800; color:var(--text-primary); cursor:pointer; }
+        .chart-trigger-btn { display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 8px; border-radius:8px; border:1px solid var(--green-primary); background-color:var(--green-soft); color:var(--green-primary); font-size:11px;font-weight:700; cursor:pointer; flex-shrink:0; }
+        .trade-split-grid { display:grid; grid-template-columns:1.14fr .86fr; gap:10px; padding:10px 14px; }
+        .side-segmented { display:grid; grid-template-columns:1fr 1fr; background:var(--bg-muted); border-radius:var(--radius-sm); padding:2px; margin-bottom:8px; }
+        .side-tab { border:none;background:transparent; padding:7px 4px; font-size:12.5px;font-weight:700; border-radius:6px; cursor:pointer; color:var(--text-secondary); }
+        .side-tab.buy.active { background:var(--green-primary); color:#04160f; }
+        .side-tab.sell.active { background:var(--red-primary); color:#fff; }
+        .fut-mode-row { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+        .mini-select { width:100%;height:30px; background:var(--bg-muted); border:1px solid var(--border-light); border-radius:6px; padding:0 8px; font-size:11.5px;font-weight:600; color:var(--text-primary); cursor:pointer; outline:none; }
+        .input-group-box { background:var(--bg-muted); border:1px solid var(--border-light); border-radius:var(--radius-sm); padding:6px 9px; display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; }
+        .input-group-box input { width:100%; border:none;background:transparent; font-size:13px;font-weight:700; color:var(--text-primary); outline:none; min-width:0; }
+        .input-group-box .unit-tag { font-size:11px;font-weight:600; color:var(--text-secondary); margin-left:6px; flex-shrink:0; }
+        .slider-wrap { margin:8px 0 10px; }
+        input[type="range"].app-slider { width:100%; accent-color:var(--green-primary); cursor:pointer; height:18px; }
+        .slider-ticks { display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-top:-2px; }
+        .slider-ticks span { cursor:pointer; }
+        .meta-kv { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-secondary); margin-bottom:5px; }
+        .action-cta-btn { width:100%;height:38px; border:none; border-radius:var(--radius-pill); font-size:13px;font-weight:700; color:#fff; cursor:pointer; margin-top:6px; transition:filter .15s, transform .1s; }
+        .action-cta-btn:active { transform:scale(.98); }
+        .action-cta-btn.buy { background:var(--green-primary); color:#04160f; box-shadow:0 4px 10px rgba(14,203,129,.22); }
+        .action-cta-btn.sell { background:var(--red-primary); color:#fff; box-shadow:0 4px 10px rgba(246,70,93,.22); }
+
+        .ob-col { display:flex; flex-direction:column; justify-content:space-between; }
+        .ob-head { display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-bottom:4px; }
+        .ob-list { display:flex; flex-direction:column; gap:2px; }
+        .ob-row { display:flex; justify-content:space-between; align-items:center; font-size:11px; padding:2.5px 4px; border-radius:4px; cursor:pointer; position:relative; overflow:hidden; }
+        .ob-row.ask-bg { background:var(--red-book-bg); }
+        .ob-row.bid-bg { background:var(--green-book-bg); }
+        .ob-mid-box { text-align:center; padding:6px 2px; margin:4px 0; border-top:1px dashed var(--border-light); border-bottom:1px dashed var(--border-light); }
+        .ob-mid-price { font-size:13.5px;font-weight:800; color:var(--green-primary); }
+        .ob-mid-sub { font-size:10px; color:var(--text-muted); }
+        .sentiment-box { margin-top:6px; }
+        .sentiment-labels { display:flex; justify-content:space-between; font-size:10px;font-weight:700; margin-bottom:3px; }
+        .sentiment-bar { height:5px; border-radius:99px; background:var(--red-primary); overflow:hidden; display:flex; }
+        .sentiment-buy-fill { background:var(--green-primary); height:100%; transition:width .25s; }
+
+        .orders-section { border-top:6px solid var(--bg-muted); padding:10px 14px 16px; }
+        .sub-tabs-bar { display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--border-subtle); padding-bottom:8px; margin-bottom:8px; overflow-x:auto; }
+        .sub-tab-btn { border:none;background:transparent; font-size:12.5px;font-weight:600; color:var(--text-muted); cursor:pointer; white-space:nowrap; }
+        .sub-tab-btn.active { color:var(--text-primary); font-weight:700; }
+        .order-card-item { background:var(--bg-surface); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:10px; margin-bottom:8px; }
+        .order-card-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+        .side-badge { font-size:11px;font-weight:700; padding:2px 7px; border-radius:4px; color:#fff; }
+        .side-badge.buy { background:var(--green-primary); color:#04160f; }
+        .side-badge.sell { background:var(--red-primary); }
+        .cancel-link-btn { border:none;background:transparent; color:var(--green-primary); font-size:12px;font-weight:700; cursor:pointer; }
+        .order-kv-row { display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-secondary); margin-top:3px; }
+        .order-kv-row strong { color:var(--text-primary); font-weight:600; }
+        .copy-progress { height:3px; background:var(--bg-muted); border-radius:99px; overflow:hidden; margin-top:8px; }
+        .copy-progress > div { height:100%; background:linear-gradient(90deg,#0ECB81,#0BB574); transition:width .95s linear; }
+
+        /* ===================== 7. ASSETS ===================== */
+        .assets-top-wrap { background:var(--bg-mint-tint); padding:10px 14px 16px; }
+        .assets-subtabs { display:flex; gap:14px; overflow-x:auto; padding-bottom:10px; font-size:13px; }
+        .assets-subtab { border:none;background:transparent; color:var(--text-secondary); font-weight:600; cursor:pointer; white-space:nowrap; }
+        .assets-subtab.active { color:var(--text-primary); font-weight:800; }
+        .demo-toggle-pill { display:inline-flex; align-items:center; gap:6px; background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-pill); padding:3px 8px; font-size:11px;font-weight:600; color:var(--text-primary); cursor:pointer; }
+        .switch-dot { width:26px;height:15px; border-radius:99px; background:var(--green-primary); position:relative; transition:background .2s; }
+        .switch-dot.off { background:var(--text-muted); }
+        .switch-dot::after { content:""; width:11px;height:11px; border-radius:50%; background:#fff; position:absolute; top:2px; right:2px; transition:right .2s; }
+        .switch-dot.off::after { right:13px; }
+        .circle-actions-row { display:flex; justify-content:space-around; padding:14px 14px 10px; }
+        .circle-action-item { display:flex; flex-direction:column; align-items:center; gap:6px; border:none;background:transparent; cursor:pointer; font-size:12px;font-weight:600; color:var(--text-primary); }
+        .circle-green-btn { width:44px;height:44px; border-radius:50%; background:var(--green-primary); color:#04160f; display:flex;align-items:center;justify-content:center; box-shadow:0 4px 12px rgba(14,203,129,.25); }
+        .account-list-row { display:flex; align-items:center; justify-content:space-between; padding:13px 14px; border-bottom:1px solid var(--border-subtle); cursor:pointer; transition:background .12s; }
+        .account-list-row:hover { background:var(--bg-surface); }
+        .acc-left { display:flex; align-items:center; gap:10px; }
+        .acc-icon { width:28px;height:28px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border-light); display:flex;align-items:center;justify-content:center; color:var(--text-primary); }
+        .acc-name { font-size:13.5px;font-weight:700; color:var(--text-primary); }
+        .acc-bal { font-size:13px;font-weight:700; color:var(--text-primary); margin-top:2px; }
+
+        /* ===================== 8. BOTTOM NAV (5 tabs) ===================== */
+        .bottom-nav { position:fixed; bottom:0; left:0; right:0; width:100%; height:62px; background:var(--bg-card); border-top:1px solid var(--border-light); display:grid; grid-template-columns:repeat(5,1fr); z-index:35; box-shadow:0 -4px 16px rgba(0,0,0,.2); }
+        .nav-tab-btn { border:none;background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--text-secondary); font-size:10px;font-weight:600; cursor:pointer; transition:color .15s; }
+        .nav-tab-btn.active { color:var(--green-primary); font-weight:700; }
+
+        /* ===================== 9. BREAKPOINTS ===================== */
+        @media (min-width:768px) {
+            body { padding:0; background-color:var(--bg-canvas); }
+            .app-main { max-width:1440px; margin:0 auto; padding:12px 24px 86px; }
+            .top-header-wrap { padding:12px 24px; border-bottom:1px solid var(--border-subtle); }
+            .search-pill { max-width:460px; margin-right:auto; }
+            .hero-card { padding:12px 0 16px; }
+            .hero-asset-box { padding:20px 24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; }
+            .hero-actions { margin-top:0; min-width:280px; }
+            .quick-grid { grid-template-columns:repeat(8,1fr); padding:14px 0 18px; gap:12px; }
+            .promo-split { grid-template-columns:1.5fr 1fr; gap:16px; padding:0 0 16px; }
+            .ticker-bar { border-radius:var(--radius-md); border:1px solid var(--border-subtle); margin-bottom:8px; }
+            .section-heading { padding:16px 0 10px; }
+            .featured-3-grid { gap:16px; padding:0 0 14px; }
+            .home-filter-tabs { padding:10px 0 8px; }
+            .home-pairs-grid { grid-template-columns:repeat(4,1fr); gap:12px; padding:12px 0; }
+            .trade-top-bar { border-radius:var(--radius-md) var(--radius-md) 0 0; border:1px solid var(--border-subtle); padding:12px 18px; }
+            .trade-split-grid { grid-template-columns:1.3fr .7fr; gap:24px; padding:20px; background:var(--bg-card); border-left:1px solid var(--border-subtle); border-right:1px solid var(--border-subtle); }
+            .orders-section { border:1px solid var(--border-subtle); border-top:6px solid var(--bg-muted); border-radius:0 0 var(--radius-md) var(--radius-md); padding:16px 20px; }
+            .assets-top-wrap { border-radius:var(--radius-lg); padding:20px 24px; margin-top:8px; }
+            .circle-actions-row { max-width:520px; margin:8px auto; }
+            .bottom-nav { height:64px; }
+            .nav-tab-btn { flex-direction:row; gap:8px; font-size:13px; }
+        }
+        @media (min-width:1100px) {
+            .home-pairs-grid { grid-template-columns:repeat(5,1fr); }
+            .trade-split-grid { grid-template-columns:1.45fr .55fr; gap:32px; padding:24px; }
+            .hero-balance { font-size:30px; }
+        }
+
+        /* ===================== 10. MODALS / DRAWERS / TOASTS ===================== */
+        .modal-backdrop { position:fixed; inset:0; background-color:rgba(0,0,0,.65); display:none; align-items:center; justify-content:center; z-index:60; padding:16px; }
+        .modal-backdrop.open { display:flex; }
+        .modal-card { width:100%; max-width:920px; background-color:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-light); border-radius:var(--radius-lg); padding:18px; box-shadow:0 20px 45px rgba(0,0,0,.5); max-height:88vh; overflow-y:auto; position:relative; }
+        .modal-backdrop.is-fullscreen { padding:0; background-color:var(--bg-canvas); align-items:stretch; justify-content:stretch; }
+        .modal-card.is-fullscreen { max-width:100vw; width:100vw; height:100vh; max-height:100vh; border-radius:0; background-color:var(--bg-card); color:var(--text-primary); display:flex; flex-direction:column; padding:12px 14px 14px; }
+        .tv-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+        .tv-mode-switch { display:inline-flex; background:var(--bg-muted); border-radius:8px; padding:2px; gap:2px; }
+        .tv-mode-btn { border:none;background:transparent; color:var(--text-secondary); font-size:11px;font-weight:700; padding:4px 10px; border-radius:6px; cursor:pointer; }
+        .tv-mode-btn.active { background:var(--green-primary); color:#04160f; }
+        .tv-fs-btn { border:1px solid var(--border-light); background-color:var(--bg-muted); color:var(--text-primary); font-size:11px;font-weight:700; padding:4px 9px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+        .tv-embed-wrap { position:relative; width:100%; height:460px; border:1px solid var(--border-light); border-radius:var(--radius-md); overflow:hidden; background:var(--bg-surface); }
+        .modal-card.is-fullscreen .tv-embed-wrap { flex:1 1 auto; height:calc(100vh - 150px) !important; min-height:500px; }
+        .tv-embed-wrap .tradingview-widget-container, .tv-embed-wrap .tradingview-widget-container > div, .tv-embed-wrap iframe { width:100% !important; height:100% !important; display:block !important; }
+        .tv-resize-handle { width:100%;height:18px; margin-top:6px; border-radius:8px; background:var(--bg-muted); border:1px solid var(--border-light); display:flex; align-items:center; justify-content:center; gap:6px; cursor:ns-resize; user-select:none; touch-action:none; font-size:10.5px;font-weight:700; color:var(--text-secondary); }
+        .tv-resize-handle:hover, .tv-resize-handle.dragging { background:var(--green-soft); border-color:var(--green-primary); color:var(--green-primary); }
+        .tv-resize-grip { width:34px;height:4px; border-radius:99px; background:var(--text-muted); }
+
+        .profile-drawer-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; z-index:65; }
+        .profile-drawer-backdrop.open { display:block; }
+        .profile-drawer { position:fixed; top:0; left:0; bottom:0; width:86%; max-width:360px; background:var(--bg-card); color:var(--text-primary); z-index:70; transform:translateX(-100%); transition:transform .22s ease-out; padding:18px 16px 24px; overflow-y:auto; box-shadow:12px 0 36px rgba(0,0,0,.4); }
+        .profile-drawer.open { transform:translateX(0); }
+        .drawer-menu-item { width:100%; border:none;background:transparent; display:flex; align-items:center; justify-content:space-between; padding:12px 4px; border-bottom:1px solid var(--border-subtle); font-size:13.5px;font-weight:600; color:var(--text-primary); cursor:pointer; text-align:left; }
+        .toast-container { position:fixed; top:58px; left:50%; transform:translateX(-50%); width:calc(100% - 32px); max-width:390px; z-index:100; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+        .toast-item { background:#181D25; color:#fff; padding:10px 14px; border-radius:var(--radius-md); font-size:12px;font-weight:600; box-shadow:0 8px 20px rgba(0,0,0,.35); border-left:4px solid var(--green-vibrant); }
+        .toast-item.error { border-left-color:var(--red-primary); }
+        .lang-option-btn { width:100%; display:flex; justify-content:space-between; align-items:center; padding:11px 12px; margin-bottom:6px; border-radius:10px; border:1px solid var(--border-light); background:var(--bg-surface); color:var(--text-primary); font-size:13px;font-weight:600; cursor:pointer; }
+        .lang-option-btn.active { border-color:var(--green-primary); background:var(--green-soft); color:var(--green-primary); }
+
+        /* ===================== 11. AUTH / COPY / NEWS / SUPPORT ===================== */
+        .nt-overlay { position:fixed; inset:0; background:var(--bg-canvas); z-index:90; display:none; flex-direction:column; overflow-y:auto; padding:24px 18px; }
+        .nt-overlay.open { display:flex; }
+        .nt-card { background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-lg); padding:22px; width:100%; max-width:420px; margin:auto; box-shadow:var(--shadow-frame); }
+        .nt-auth-tabs { display:grid; grid-template-columns:1fr 1fr; background:var(--bg-muted); border-radius:var(--radius-sm); padding:3px; margin-bottom:16px; }
+        .nt-auth-tab { border:none;background:transparent; padding:8px; border-radius:6px; font-size:13px;font-weight:700; color:var(--text-secondary); cursor:pointer; }
+        .nt-auth-tab.active { background:var(--green-primary); color:#04160f; }
+        .nt-field { margin-bottom:12px; }
+        .nt-field label { display:block; font-size:11.5px; color:var(--text-secondary); margin-bottom:4px; font-weight:600; }
+        .nt-input { width:100%;height:40px; border-radius:10px; border:1px solid var(--border-light); background:var(--bg-muted); color:var(--text-primary); padding:0 12px; font-size:13px; outline:none; }
+        .nt-input:focus { border-color:var(--green-primary); }
+        .nt-err { color:var(--red-primary); font-size:11px; margin-top:4px; display:none; }
+        .nt-news-strip { margin:8px 14px 4px; padding:10px 12px; border-radius:var(--radius-md); background:var(--bg-card); border:1px solid var(--border-light); cursor:pointer; display:flex; align-items:center; gap:6px; overflow:hidden; }
+        .nt-news-tag { font-size:9.5px;font-weight:800; color:#04160f; background:var(--green-primary); padding:2px 6px; border-radius:4px; flex-shrink:0; }
+        .nt-analyst-card { background:var(--bg-card); border:1px solid var(--border-light); border-radius:var(--radius-md); padding:12px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+        .nt-analyst-avatar { width:42px;height:42px; border-radius:50%; background:var(--green-soft); color:var(--green-primary); font-weight:800; display:flex;align-items:center;justify-content:center; flex-shrink:0; overflow:hidden; }
+        .nt-analyst-avatar img { width:100%;height:100%; object-fit:cover; }
+        .code-input { font-family:'Courier New',monospace; font-size:24px; letter-spacing:8px; text-align:center; font-weight:800; }
+        @media (min-width:768px) { .nt-news-strip { margin:8px 0 6px; } }
+
+        /* ===================== 12. WHEEL ===================== */
+        .wheel-wrap { display:flex; flex-direction:column; align-items:center; gap:16px; padding:8px 0; }
+        .wheel-stage { position:relative; width:280px; height:280px; }
+        .wheel-stage canvas { display:block; width:100%; height:100%; border-radius:50%; box-shadow:0 12px 30px rgba(0,0,0,.4); border:6px solid #1E242C; }
+        .wheel-pointer { position:absolute; top:-6px; left:50%; transform:translateX(-50%); width:0;height:0; border-left:12px solid transparent; border-right:12px solid transparent; border-top:20px solid var(--green-primary); filter:drop-shadow(0 2px 6px rgba(0,0,0,.4)); z-index:2; }
+        .wheel-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:54px;height:54px; border-radius:50%; background:var(--bg-card); border:2px solid var(--green-primary); display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:900; color:var(--green-primary); box-shadow:0 4px 10px rgba(0,0,0,.4); z-index:3; pointer-events:none; }
+        .wheel-btn { height:48px; padding:0 32px; border-radius:var(--radius-pill); background:linear-gradient(135deg,#0ECB81,#0BB574); color:#04160f; font-size:14px; font-weight:800; border:none; cursor:pointer; font-family:inherit; box-shadow:0 6px 18px rgba(14,203,129,.35); }
+        .wheel-btn:disabled { opacity:.5; cursor:not-allowed; }
+        .wheel-note { font-size:11.5px; color:var(--text-secondary); text-align:center; line-height:1.5; max-width:280px; }
+        .wheel-result { text-align:center; padding:14px 0; }
+        .wheel-result .emoji { font-size:48px; margin-bottom:8px; }
+        .wheel-result h3 { font-size:18px; font-weight:800; margin-bottom:6px; }
+        .wheel-result p { font-size:12.5px; color:var(--text-secondary); line-height:1.55; }
+        .wheel-code { display:inline-block; margin-top:10px; background:#1E2329; color:#fff; padding:8px 18px; border-radius:8px; font-family:'Courier New',monospace; font-size:20px; letter-spacing:6px; font-weight:800; }
+    </style>
+</head>
+<body>
+    <div id="toastContainer" class="toast-container"></div>
+    <div class="app-shell" id="appShell">
+        <div class="top-header-wrap">
+            <header class="top-header">
+                <button class="avatar-btn" id="openProfileBtn" title="Profile & Account">
+                    <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                        <circle cx="16" cy="17" r="10" fill="#fef3c7" stroke="#0f172a" stroke-width="1.6"/>
+                        <path d="M7 14C7.5 8.5 11.5 5 16 5C20.5 5 24.5 8.5 25 14C22 12.5 19 12 16 12C13 12 10 12.5 7 14Z" fill="#22c55e" stroke="#0f172a" stroke-width="1.5"/>
+                        <circle cx="12.5" cy="17.5" r="1.4" fill="#0f172a"/>
+                        <circle cx="19.5" cy="17.5" r="1.4" fill="#0f172a"/>
+                        <path d="M13 21.5C14.2 22.8 17.8 22.8 19 21.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                </button>
+                <div class="search-pill">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                    <input id="globalSearchInput" type="text" placeholder="BTC&USDT" autocomplete="off" />
+                    <button id="clearSearchBtn" style="display:none;border:none;background:none;color:#94a3b8;font-size:13px;cursor:pointer;">✕</button>
+                </div>
+                <button class="icon-btn" id="scanModalBtn" title="Quick Scan / Pay">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><rect x="7" y="8" width="10" height="8" rx="1.5"/></svg>
+                </button>
+                <button class="icon-btn" id="supportBtn" title="24/7 Support" onclick="ntOpenSupportModal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="13" width="4" height="6" rx="2"/><rect x="18" y="13" width="4" height="6" rx="2"/><path d="M18 19a4 4 0 0 1-4 2h-2"/></svg>
+                </button>
+                <button class="icon-btn" id="langToggleBtn" title="Select Language">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+                    <span class="lang-badge" id="langLabel">EN</span>
+                </button>
+                <button class="icon-btn" id="themeToggleBtn" title="Toggle Dark / Light Theme">🌓</button>
+                <button class="icon-btn" id="notifBtn" title="Notifications">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <span class="notif-dot"></span>
+                </button>
+            </header>
+        </div>
+
+        <main class="app-main">
+            <!-- HOME -->
+            <section id="view-home" class="view-section active">
+                <div class="hero-card">
+                    <div class="hero-asset-box">
+                        <div>
+                            <div class="hero-label-row">
+                                <span data-i18n="estAssets">Estimated Assets (USDT)</span>
+                                <button class="eye-btn" id="homeEyeBtn" title="Toggle Balance">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                            </div>
+                            <div class="hero-balance tabular" id="homeBalanceMain">0.00</div>
+                            <div class="hero-approx tabular" id="homeBalanceApprox">≈$0.00</div>
+                        </div>
+                        <div class="hero-actions">
+                            <button class="btn-pill btn-primary-pill" id="homeDepositBtn" data-i18n="deposit">Deposit</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="quick-grid" id="quickGrid"></div>
+                <div class="promo-split">
+                    <div class="promo-left" id="promoNexTradeCard" onclick="switchView('copy')">
+                        <div>
+                            <div class="script-tag">Invite & Copy Trade</div>
+                            <div class="brand-title">NexTrade</div>
+                            <div class="sub-pill">Your Secure Crypto Platform</div>
+                        </div>
+                        <div class="features-mini">• Instant Matching • Low Fees<br/>• 24/7 Copy Trading Desk</div>
+                    </div>
+                    <div class="promo-right">
+                        <div class="promo-welfare" id="promoWelfareCard">
+                            <div class="w-title" data-i18n="welfareTitle">Welfare Center</div>
+                            <div class="w-sub" data-i18n="welfareSub">Cash Rewards & Bonuses</div>
+                        </div>
+                        <div class="promo-cbt" id="promoCbtCard">
+                            <div class="cbt-badge">C</div>
+                            <div>
+                                <div style="font-size:12px;font-weight:800;">CBT</div>
+                                <div class="tabular" style="font-size:11px;font-weight:600;color:var(--text-secondary);">$ 0.20</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ticker-bar">
+                    <span style="color:var(--green-primary);font-size:14px;">🔊</span>
+                    <div class="ticker-marquee">
+                        <div class="ticker-track" id="announcementTrack">NexTrade is a high-quality simulation trading platform designed specifically for global cryptocurrency traders — instant execution, zero slippage risk, and real-time market depth.</div>
+                    </div>
+                    <span style="color:var(--text-muted);font-size:13px;">☰</span>
+                </div>
+                <div class="nt-news-strip" id="ntNewsStrip" onclick="ntOpenNewsModal()">
+                    <span class="nt-news-tag">LIVE NEWS</span>
+                    <span id="ntNewsHeadline" style="font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Loading market headlines...</span>
+                </div>
+                <div class="section-heading"><span data-i18n="recommended">Recommended</span></div>
+                <div class="featured-3-grid" id="featured3Grid"></div>
+                <div class="home-filter-tabs" id="homeFilterTabs">
+                    <button class="filter-tab-btn active" data-filter="favorites" data-i18n="favTab">Favorites</button>
+                    <button class="filter-tab-btn" data-filter="gainers" data-i18n="gainersTab">Top Gainers</button>
+                    <button class="filter-tab-btn" data-filter="losers" data-i18n="losersTab">Top Losers</button>
+                    <button class="filter-tab-btn" data-filter="volume" data-i18n="volTab">24h Volume</button>
+                </div>
+                <div class="home-pairs-grid" id="homePairsGrid"></div>
+            </section>
+
+            <!-- MARKETS (Flash Options removed) -->
+            <section id="view-markets" class="view-section">
+                <div class="mkt-cat-strip" id="mktCatStrip">
+                    <button class="mkt-cat-btn" data-cat="favorites" data-i18n="favTab">Favorites</button>
+                    <button class="mkt-cat-btn active" data-cat="spot" data-i18n="spotTab">Spot</button>
+                    <button class="mkt-cat-btn" data-cat="futures" data-i18n="futuresTab">Futures</button>
+                    <button class="mkt-cat-btn" data-cat="forex" data-i18n="forex">Forex</button>
+                    <button class="mkt-cat-btn" data-cat="commodities" data-i18n="commodities">Commodities</button>
+                    <button class="mkt-cat-btn" data-cat="stocks" data-i18n="stocks">Stocks</button>
+                    <button class="mkt-cat-btn" data-cat="indices" data-i18n="indices">Indices</button>
+                </div>
+                <div class="mkt-subpills-row">
+                    <div class="mkt-subpills" id="mktSubPills">
+                        <button class="subpill-btn active" data-group="crypto" data-i18n="crypto">Crypto</button>
+                        <button class="subpill-btn" data-group="forex" data-i18n="forex">Forex</button>
+                        <button class="subpill-btn" data-group="commodities" data-i18n="futuresShort">Futures</button>
+                        <button class="subpill-btn" data-group="stocks" data-i18n="stocks">Stocks</button>
+                        <button class="subpill-btn" data-group="indices" data-i18n="indices">Indices</button>
+                    </div>
+                    <button class="chart-trigger-btn" id="mktChartPreviewBtn" title="Candlestick Chart">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M7 7h-2v6h2M17 6v14M17 10h2v5h-2"/></svg>
+                        <span>Chart</span>
+                    </button>
+                </div>
+                <div class="mkt-table-head">
+                    <span class="sort-col" data-sort="symbol"><span data-i18n="nameVol">Name / 24h Vol</span> ↕</span>
+                    <span class="sort-col right" data-sort="price"><span data-i18n="lastPrice">Last Price</span> ↕</span>
+                    <span class="sort-col right" data-sort="change"><span data-i18n="change24h">24h Chg</span> ↕</span>
+                </div>
+                <div id="marketsTableBody"></div>
+            </section>
+
+            <!-- FUTURES -->
+            <section id="view-futures" class="view-section">
+                <div class="trade-top-bar">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <button class="pair-trigger" id="futPairSwitcherBtn">
+                            <span id="futActivePairLabel">BTC/USDT</span>
+                            <span style="font-size:11px;color:var(--text-muted);">▼</span>
+                        </button>
+                        <span style="font-size:11px;color:var(--text-muted);font-weight:600;" data-i18n="perp">Perpetual</span>
+                        <span class="tabular pos" id="futHeaderChange" style="font-size:12px;font-weight:700;">+4.40%</span>
+                    </div>
+                    <button class="chart-trigger-btn" id="futChartBtn" title="Candlestick Chart">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M7 7h-2v6h2M17 6v14M17 10h2v5h-2"/></svg>
+                        <span>Chart</span>
+                    </button>
+                </div>
+                <div class="trade-split-grid">
+                    <div>
+                        <div class="fut-mode-row">
+                            <select class="mini-select" id="futMarginModeSelect"><option value="Cross">Cross</option><option value="Isolated">Isolated</option></select>
+                            <select class="mini-select tabular" id="futLeverageSelect"><option value="10">10X</option><option value="20">20X</option><option value="50" selected>50X</option><option value="79">79X</option><option value="100">100X</option></select>
+                        </div>
+                        <div class="meta-kv" style="margin-bottom:6px;"><span data-i18n="avail">Available</span><strong class="tabular" id="futAvailBal">0.00 USDT</strong></div>
+                        <select class="mini-select" id="futOrderTypeSelect" style="margin-bottom:7px;"><option value="market" data-i18n="marketOrder">Market Order</option><option value="limit" data-i18n="limitOrder">Limit Order</option></select>
+                        <div class="input-group-box" id="futLimitPriceBox" style="display:none;"><input id="futLimitPriceInput" type="number" step="any" class="tabular" placeholder="Limit Price" /><span class="unit-tag">USDT</span></div>
+                        <div class="side-segmented" style="margin-bottom:7px;"><button class="side-tab buy active" id="futUnitBtcBtn" style="padding:5px;">BTC</button><button class="side-tab sell" id="futUnitUsdtBtn" style="padding:5px;">USDT</button></div>
+                        <div class="input-group-box"><input id="futSizeInput" type="number" step="any" class="tabular" placeholder="0" /><span class="unit-tag" id="futUnitLabel">BTC</span></div>
+                        <div class="slider-wrap">
+                            <input type="range" min="0" max="100" value="0" id="futSlider" class="app-slider" />
+                            <div class="slider-ticks tabular"><span data-fpct="0">0%</span><span data-fpct="25">25%</span><span data-fpct="50">50%</span><span data-fpct="75">75%</span><span data-fpct="100">100%</span></div>
+                        </div>
+                        <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:7px;cursor:pointer;"><input type="checkbox" id="futTpSlToggle" /><span data-i18n="tpsl">TP/SL</span></label>
+                        <div id="futTpSlFields" style="display:none;">
+                            <div class="input-group-box"><input id="futTpInput" type="number" step="any" class="tabular" placeholder="Take Profit" /><span class="unit-tag">TP</span></div>
+                            <div class="input-group-box"><input id="futSlInput" type="number" step="any" class="tabular" placeholder="Stop Loss" /><span class="unit-tag">SL</span></div>
+                        </div>
+                        <div class="meta-kv"><span data-i18n="maxLong">Max Long</span><strong class="tabular" id="futMaxLong">0.00 BTC</strong></div>
+                        <div class="meta-kv"><span data-i18n="margin">Margin</span><strong class="tabular" id="futEstMarginLong">0.00 USDT</strong></div>
+                        <button class="action-cta-btn buy" id="futOpenLongBtn" data-i18n="openLong">Open Long (Bullish)</button>
+                        <div class="meta-kv" style="margin-top:8px;"><span data-i18n="maxShort">Max Short</span><strong class="tabular" id="futMaxShort">0.00 BTC</strong></div>
+                        <div class="meta-kv"><span data-i18n="margin">Margin</span><strong class="tabular" id="futEstMarginShort">0.00 USDT</strong></div>
+                        <button class="action-cta-btn sell" id="futOpenShortBtn" data-i18n="openShort">Open Short (Bearish)</button>
+                    </div>
+                    <div class="ob-col">
+                        <div><div class="ob-head"><span>Price(USDT)</span><span>Size(BTC)</span></div><div class="ob-list" id="futAsksList"></div></div>
+                        <div class="ob-mid-box"><div class="ob-mid-price tabular" id="futMidPrice">0.00</div><div class="ob-mid-sub tabular" id="futMidApprox">≈$0.00</div></div>
+                        <div>
+                            <div class="ob-list" id="futBidsList"></div>
+                            <div class="sentiment-box"><div class="sentiment-labels tabular"><span class="pos">B 36%</span><span class="neg">S 64%</span></div><div class="sentiment-bar"><div class="sentiment-buy-fill" style="width:36%;"></div></div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="orders-section">
+                    <div class="sub-tabs-bar">
+                        <button class="sub-tab-btn active" data-futtab="positions"><span data-i18n="positions">Positions</span> (<span id="futPosCount">0</span>)</button>
+                        <button class="sub-tab-btn" data-futtab="orders"><span data-i18n="openOrders">Open Orders</span> (<span id="futOrdCount">0</span>)</button>
+                        <button class="sub-tab-btn" data-futtab="triggers"><span data-i18n="triggerOrders">Trigger</span> (<span id="futTrigCount">0</span>)</button>
+                        <button class="sub-tab-btn" data-futtab="filled">Filled (<span id="futFilledCount">0</span>)</button>
+                        <button class="cancel-link-btn" id="futCloseAllBtn" style="margin-left:auto;font-size:11.5px;" data-i18n="closeAll">Close All</button>
+                    </div>
+                    <div id="futBottomContent"></div>
+                </div>
+            </section>
+
+            <!-- ASSETS -->
+            <section id="view-assets" class="view-section">
+                <div class="assets-top-wrap">
+                    <div class="assets-subtabs" id="assetsSubTabs">
+                        <button class="assets-subtab active" data-atab="overview" data-i18n="overview">Overview</button>
+                        <button class="assets-subtab" data-atab="funding" data-i18n="funding">Funding</button>
+                        <button class="assets-subtab" data-atab="spot" data-i18n="spotTab">Spot</button>
+                        <button class="assets-subtab" data-atab="futures" data-i18n="futuresTab">Futures</button>
+                        <button class="assets-subtab" data-atab="options" data-i18n="options">Options</button>
+                        <button class="assets-subtab" data-atab="earn" data-i18n="earn">Earn</button>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+                        <div class="hero-label-row" style="margin:0;"><span data-i18n="totalAssetsVal">Total Assets Valuation</span>
+                            <button class="eye-btn" id="assetsEyeBtn" title="Toggle Balance"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                        </div>
+                        <button class="demo-toggle-pill" id="demoModeToggleBtn"><span data-i18n="demoTrading">Demo Trading</span><span class="switch-dot" id="demoSwitchDot"></span></button>
+                    </div>
+                    <div style="display:flex;align-items:baseline;gap:6px;margin-top:6px;"><div class="hero-balance tabular" id="assetsTotalMain">0.00</div><span style="font-size:12px;font-weight:700;color:var(--text-secondary);">USDT ▼</span></div>
+                    <div class="hero-approx tabular" id="assetsTotalApprox">≈$0.00</div>
+                </div>
+                <div class="circle-actions-row">
+                    <button class="circle-action-item" id="assetDepositCircleBtn"><div class="circle-green-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg></div><span data-i18n="deposit">Deposit</span></button>
+                    <button class="circle-action-item" id="assetWithdrawCircleBtn" data-nt-action="withdraw"><div class="circle-green-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16"/></svg></div><span data-i18n="withdraw">Withdraw</span></button>
+                    <button class="circle-action-item" id="assetTransferCircleBtn"><div class="circle-green-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 16l-4-4 4-4M3 12h14M17 8l4 4-4 4M21 12H7"/></svg></div><span data-i18n="transfer">Transfer</span></button>
+                </div>
+                <div class="section-heading" style="padding-top:6px;"><span data-i18n="myAccounts">My Accounts</span>
+                    <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:var(--text-muted);cursor:pointer;"><input type="checkbox" id="hideZeroAccountsChk" /><span data-i18n="hideZero">Hide 0</span></label>
+                </div>
+                <div id="accountsListContainer"></div>
+            </section>
+
+            <!-- COPY TRADING -->
+            <section id="view-copy" class="view-section">
+                <div class="section-heading">
+                    <span>Copy Trading & Analysts</span>
+                    <button class="chart-trigger-btn" onclick="ntLoadAnalysts()">↻ Refresh</button>
+                </div>
+                <div style="padding:0 14px 8px;">
+                    <div style="background:var(--green-soft);border:1px solid var(--green-primary);border-radius:var(--radius-md);padding:10px 12px;font-size:11.5px;color:var(--text-primary);line-height:1.5;">
+                        🔐 <b>Code required.</b> Enter the 4-digit signal code you received from the analyst to start a copy trade. Each code works once.
+                    </div>
+                </div>
+                <div style="padding:0 14px;" id="ntActiveCopiesBox"></div>
+                <div style="padding:0 14px;" id="ntAnalystsList"><div style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px;">Loading analysts...</div></div>
+            </section>
+        </main>
+
+        <nav class="bottom-nav" id="bottomNav">
+            <button class="nav-tab-btn active" data-view="home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg><span data-i18n="navHome">Home</span></button>
+            <button class="nav-tab-btn" data-view="markets"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M7 7h-2v6h2M17 6v14M17 10h2v5h-2"/></svg><span data-i18n="navMarkets">Markets</span></button>
+            <button class="nav-tab-btn" data-view="futures"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 14l3-3 2 2 3-4"/></svg><span data-i18n="navFutures">Futures</span></button>
+            <button class="nav-tab-btn" data-view="copy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Copy</span></button>
+            <button class="nav-tab-btn" data-view="assets"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M16 12h5v4h-5a2 2 0 0 1 0-4z"/></svg><span data-i18n="navAssets">Assets</span></button>
+        </nav>
+
+        <div class="profile-drawer-backdrop" id="profileBackdrop"></div>
+        <aside class="profile-drawer" id="profileDrawer">
+            <div style="display:flex;justify-content:flex-end;"><button id="closeProfileBtn" style="border:none;background:none;font-size:22px;color:var(--text-secondary);cursor:pointer;">✕</button></div>
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                <div style="width:46px;height:46px;border-radius:50%;background:var(--green-soft);border:2px solid var(--green-primary);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--green-primary);">NT</div>
+                <div><div class="tabular" id="ntProfileEmailLabel" style="font-size:13px;font-weight:700;color:var(--text-primary);">Local Demo Mode</div><div class="tabular" id="ntProfileUidLabel" style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">UID: 194</div></div>
+            </div>
+            <div style="background:linear-gradient(135deg,#0ECB81 0%,#0a9e63 100%);border-radius:14px;padding:12px 14px;color:#fff;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;"><div><div style="font-size:14px;font-weight:800;">Invite & Earn Rewards</div><div style="font-size:11px;color:#dcfce7;margin-top:2px;">Earn simulation rebates without trading</div></div><span style="font-size:24px;">🎁</span></div>
+            <button class="drawer-menu-item" onclick="ntOpenAuthOverlay('login')"><span>🔐 Account Login / Sign Up</span><span style="color:var(--green-primary);font-size:12px;">Open &gt;</span></button>
+            <button class="drawer-menu-item" onclick="ntOpenKycModal()"><span>🪪 Identity Verification (KYC)</span><span style="font-size:12px;color:var(--text-muted);">Verify &gt;</span></button>
+            <button class="drawer-menu-item" onclick="openInfoModal('Welfare Center','Welcome simulation bonus pool: 100,000 USDT & 500,000 Futures trial margin active.')"><span>🎁 Welfare Center</span><span style="color:var(--text-muted);">&gt;</span></button>
+            <button class="drawer-menu-item" onclick="openInfoModal('Security Center','2FA Authenticator: Enabled · Anti-Phishing Shield: Active · Desktop Wrapper Ready.')"><span>🛡️ Security Center</span><span style="color:var(--text-muted);">&gt;</span></button>
+            <button class="drawer-menu-item" onclick="openInfoModal('Settings & Desktop Wrapper','Runs cleanly in browser or Electron/Tauri desktop shell. Tick interval: 1.6s.')"><span>⚙️ Settings</span><span style="color:var(--text-muted);">&gt;</span></button>
+            <button class="drawer-menu-item" onclick="openInfoModal('Fee Schedule','Perpetual Maker: 0.00% / Taker: 0.02%.')"><span>% Fee Schedule</span><span style="color:var(--text-muted);">&gt;</span></button>
+            <button class="drawer-menu-item" onclick="ntOpenSupportModal()"><span>💬 Support Tickets</span><span style="color:var(--text-muted);">&gt;</span></button>
+            <button class="drawer-menu-item" onclick="openInfoModal('About Us','NexTrade Simulation Web App — Futures trading, Copy Trading, KYC & Auth.')"><span>👤 About Us</span><span style="color:var(--text-muted);">&gt;</span></button>
+            <button class="action-cta-btn sell" style="margin-top:16px;" onclick="resetDemoState()">Reset Simulation State</button>
+        </aside>
+
+        <div class="modal-backdrop" id="genericModalBackdrop">
+            <div class="modal-card" id="genericModalCard">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                    <h3 id="modalTitle" class="tabular" style="font-size:14px;font-weight:800;color:var(--text-primary);">Modal</h3>
+                    <button id="closeModalBtn" style="border:none;background:var(--bg-muted);width:28px;height:28px;border-radius:9999px;font-size:16px;color:var(--text-primary);cursor:pointer;flex-shrink:0;">✕</button>
+                </div>
+                <div id="modalBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="nt-overlay" id="ntAuthOverlay">
+        <div class="nt-card">
+            <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">NexTrade Account</h2>
+            <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">Sign in or create an account to sync with Supabase.</p>
+            <div class="nt-auth-tabs">
+                <button class="nt-auth-tab active" id="ntTabLogin" onclick="ntSwitchAuthTab('login')">Log In</button>
+                <button class="nt-auth-tab" id="ntTabSignup" onclick="ntSwitchAuthTab('signup')">Sign Up</button>
+            </div>
+            <div id="ntLoginForm">
+                <div class="nt-field"><label>Email</label><input type="email" id="ntLoginEmail" class="nt-input" placeholder="you@example.com" /></div>
+                <div class="nt-field"><label>Password</label><input type="password" id="ntLoginPassword" class="nt-input" placeholder="••••••••" /></div>
+                <div class="nt-err" id="ntLoginErr"></div>
+                <button class="btn-pill btn-primary-pill" style="width:100%;margin-top:6px;" onclick="ntSignIn()">Log In</button>
+            </div>
+            <div id="ntSignupForm" style="display:none;">
+                <div class="nt-field"><label>Email</label><input type="email" id="ntSignupEmail" class="nt-input" placeholder="you@example.com" /></div>
+                <div class="nt-field"><label>Password</label><input type="password" id="ntSignupPassword" class="nt-input" placeholder="At least 8 characters" /></div>
+                <div class="nt-field"><label>6-Digit Investor Password</label><input type="password" id="ntSignupInvestorPw" maxlength="6" class="nt-input tabular" placeholder="123456" /></div>
+                <div class="nt-field"><label>Invitation Code</label><input type="text" id="ntSignupInviteCode" class="nt-input" placeholder="e.g. NEX194" /></div>
+                <div class="nt-err" id="ntSignupErr"></div>
+                <button class="btn-pill btn-primary-pill" style="width:100%;margin-top:6px;" onclick="ntSignUp()">Create Account</button>
+            </div>
+            <button class="btn-pill" style="width:100%;margin-top:10px;background:transparent;color:var(--text-muted);" onclick="document.getElementById('ntAuthOverlay').classList.remove('open')">Continue in Local Demo Mode</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+            const STORAGE_KEY = 'nextrade_sim_exchange_v4';
+            const LANGUAGES = [
+                { code:'en', badge:'EN', native:'English' }, { code:'es', badge:'ES', native:'Español' },
+                { code:'zh', badge:'中文', native:'简体中文' }, { code:'fr', badge:'FR', native:'Français' },
+                { code:'de', badge:'DE', native:'Deutsch' }, { code:'ja', badge:'JA', native:'日本語' },
+                { code:'ko', badge:'KO', native:'한국어' }, { code:'pt', badge:'PT', native:'Português' }
+            ];
+            const I18N = {
+                en:{estAssets:'Estimated Assets (USDT)',c2cTrade:'C2C Trading',deposit:'Deposit',withdraw:'Withdraw',transfer:'Transfer',welfareTitle:'Welfare Center',welfareSub:'Cash Rewards & Bonuses',recommended:'Recommended',favTab:'Favorites',gainersTab:'Top Gainers',losersTab:'Top Losers',volTab:'24h Volume',spotTab:'Spot',futuresTab:'Futures',flashOpt:'Flash Options',forex:'Forex',commodities:'Commodities',stocks:'Stocks',indices:'Indices',crypto:'Crypto',futuresShort:'Futures',nameVol:'Name / 24h Vol',lastPrice:'Last Price',change24h:'24h Chg',buy:'Buy',sell:'Sell',limitOrder:'Limit Order',marketOrder:'Market Order',estTotal:'Est. Total',avail:'Available',openOrders:'Open Orders',assetsTab:'Assets',cancelAll:'Cancel All',perp:'Perpetual',tpsl:'TP/SL',maxLong:'Max Long',margin:'Margin',openLong:'Open Long (Bullish)',maxShort:'Max Short',openShort:'Open Short (Bearish)',positions:'Positions',triggerOrders:'Trigger',closeAll:'Close All',overview:'Overview',funding:'Funding',options:'Options',earn:'Earn',totalAssetsVal:'Total Assets Valuation',demoTrading:'Demo Trading',myAccounts:'My Accounts',hideZero:'Hide 0',navHome:'Home',navMarkets:'Markets',navSpot:'Spot',navFutures:'Futures',navAssets:'Assets',fundingAcc:'Funding Account',spotAcc:'Spot Account',futuresAcc:'Futures Account',optionsAcc:'Options Account',earnAcc:'Earn Account',qaInvite:'Invite Friends',qaDeposit:'Deposit',qaHelp:'Help Center',qaMining:'Team Mining',qaBox:'Lucky Wheel',qaFutures:'Futures Trading',qaMore:'More'},
+                es:{estAssets:'Activos Estimados (USDT)',c2cTrade:'Comercio C2C',deposit:'Depositar',withdraw:'Retirar',transfer:'Transferir',welfareTitle:'Centro de Bonos',welfareSub:'Recompensas y Bonificaciones',recommended:'Recomendados',favTab:'Favoritos',gainersTab:'Mayores Alzas',losersTab:'Mayores Bajas',volTab:'Volumen 24h',spotTab:'Spot',futuresTab:'Futuros',flashOpt:'Opciones Flash',forex:'Forex',commodities:'Materias Primas',stocks:'Acciones',indices:'Índices',crypto:'Cripto',futuresShort:'Futuros',nameVol:'Nombre / Vol 24h',lastPrice:'Último Precio',change24h:'Cambio 24h',buy:'Comprar',sell:'Vender',limitOrder:'Orden Límite',marketOrder:'Orden de Mercado',estTotal:'Total Est.',avail:'Disponible',openOrders:'Órdenes Abiertas',assetsTab:'Activos',cancelAll:'Cancelar Todo',perp:'Perpetuo',tpsl:'TP/SL',maxLong:'Máx. Largo',margin:'Margen',openLong:'Abrir Largo (Alcista)',maxShort:'Máx. Corto',openShort:'Abrir Corto (Bajista)',positions:'Posiciones',triggerOrders:'Activador',closeAll:'Cerrar Todo',overview:'Resumen',funding:'Fondos',options:'Opciones',earn:'Ganar',totalAssetsVal:'Valoración Total de Activos',demoTrading:'Trading Demo',myAccounts:'Mis Cuentas',hideZero:'Ocultar 0',navHome:'Inicio',navMarkets:'Mercados',navSpot:'Spot',navFutures:'Futuros',navAssets:'Activos',fundingAcc:'Cuenta de Fondos',spotAcc:'Cuenta Spot',futuresAcc:'Cuenta de Futuros',optionsAcc:'Cuenta de Opciones',earnAcc:'Cuenta Earn',qaInvite:'Invitar Amigos',qaDeposit:'Depositar',qaHelp:'Centro de Ayuda',qaMining:'Minería en Equipo',qaBox:'Ruleta de Suerte',qaFutures:'Trading Futuros',qaMore:'Más'},
+                zh:{estAssets:'资产估值 (USDT)',c2cTrade:'C2C交易',deposit:'充值',withdraw:'提币',transfer:'划转',welfareTitle:'福利中心',welfareSub:'现金赠送与奖励',recommended:'推荐币种',favTab:'自选',gainersTab:'涨幅榜',losersTab:'跌幅榜',volTab:'成交额',spotTab:'现货',futuresTab:'合约',flashOpt:'闪期权',forex:'外汇',commodities:'期货',stocks:'股票',indices:'指数',crypto:'虚拟币',futuresShort:'期货',nameVol:'名称 / 24h成交额',lastPrice:'最新价',change24h:'涨跌幅',buy:'买入',sell:'卖出',limitOrder:'限价下单',marketOrder:'市价下单',estTotal:'预估交易额',avail:'可用',openOrders:'当前订单',assetsTab:'资产',cancelAll:'批量撤单',perp:'永续',tpsl:'止盈止损',maxLong:'可开多',margin:'保证金',openLong:'开多(看涨)',maxShort:'可开空',openShort:'开空(看跌)',positions:'当前持仓',triggerOrders:'计划委托',closeAll:'一键平仓',overview:'总览',funding:'资金',options:'期权',earn:'理财',totalAssetsVal:'总资产估值',demoTrading:'模拟交易',myAccounts:'我的帐户',hideZero:'隐藏 0 资产帐户',navHome:'首页',navMarkets:'行情',navSpot:'现货',navFutures:'合约',navAssets:'资产',fundingAcc:'资金账户',spotAcc:'现货账户',futuresAcc:'合约账户',optionsAcc:'期权账户',earnAcc:'理财账户',qaInvite:'邀请好友',qaDeposit:'充值',qaHelp:'帮助中心',qaMining:'团队挖矿',qaBox:'幸运转盘',qaFutures:'合约交易',qaMore:'更多'}
+            };
+
+            // Flash Options quick-action removed
+            const QUICK_ACTIONS = [
+                { id:'invite',  key:'qaInvite',  icon:'👥' },
+                { id:'deposit', key:'qaDeposit', icon:'📥' },
+                { id:'help',    key:'qaHelp',    icon:'❓' },
+                { id:'mining',  key:'qaMining',  icon:'⛏️' },
+                { id:'box',     key:'qaBox',     icon:'🎰' },
+                { id:'futures', key:'qaFutures', icon:'📈' },
+                { id:'more',    key:'qaMore',    icon:'⊞' }
+            ];
+
+            function createInitialMarkets() {
+                return [
+                    { symbol:'BTC/USDT', base:'BTC', name:'Bitcoin', group:'crypto', price:45925.67, change:4.40, vol:'1.84B', color:'#f59e0b', badge:'₿' },
+                    { symbol:'ETH/USDT', base:'ETH', name:'Ethereum', group:'crypto', price:1488.89, change:9.61, vol:'942.5M', color:'#6366f1', badge:'Ξ' },
+                    { symbol:'BNB/USDT', base:'BNB', name:'BNB', group:'crypto', price:449.02, change:8.56, vol:'310.2M', color:'#eab308', badge:'B' },
+                    { symbol:'SOL/USDT', base:'SOL', name:'Solana', group:'crypto', price:58.27, change:3.10, vol:'518.9M', color:'#10b981', badge:'◎' },
+                    { symbol:'XRP/USDT', base:'XRP', name:'Ripple', group:'crypto', price:0.7802, change:6.45, vol:'412.0M', color:'#0284c7', badge:'✕' },
+                    { symbol:'USDC/USDT', base:'USDC', name:'USD Coin', group:'crypto', price:1.0000, change:0.00, vol:'785.1M', color:'#2563eb', badge:'$' },
+                    { symbol:'ADA/USDT', base:'ADA', name:'Cardano', group:'crypto', price:0.1306, change:6.14, vol:'129.4M', color:'#0ea5e9', badge:'A' },
+                    { symbol:'DOGE/USDT', base:'DOGE', name:'Dogecoin', group:'crypto', price:0.047303, change:7.61, vol:'604.7M', color:'#d97706', badge:'Ð' },
+                    { symbol:'TRX/USDT', base:'TRX', name:'TRON', group:'crypto', price:0.1913, change:-0.14, vol:'198.3M', color:'#ef4444', badge:'T' },
+                    { symbol:'LINK/USDT', base:'LINK', name:'Chainlink', group:'crypto', price:7.65, change:11.68, vol:'154.6M', color:'#3b82f6', badge:'⬡' },
+                    { symbol:'WBTC/USDT', base:'WBTC', name:'Wrapped BTC', group:'crypto', price:46248.30, change:4.10, vol:'215.8M', color:'#f97316', badge:'W' },
+                    { symbol:'XLM/USDT', base:'XLM', name:'Stellar', group:'crypto', price:0.1213, change:6.84, vol:'88.2M', color:'#14b8a6', badge:'*' },
+                    { symbol:'EUR/USD', base:'EUR', name:'Euro / USD', group:'forex', price:1.0723, change:0.48, vol:'620.0M', color:'#16a34a', badge:'€' },
+                    { symbol:'AAPL/USDT', base:'AAPL', name:'Apple Inc.', group:'stocks', price:329.32, change:0.84, vol:'430.5M', color:'#334155', badge:'A' },
+                    { symbol:'GOLD/USDT', base:'GOLD', name:'Spot Gold', group:'commodities', price:3702.90, change:1.26, vol:'510.2M', color:'#ca8a04', badge:'Au' },
+                    { symbol:'SPX/USDT', base:'SPX', name:'S&P 500 Index', group:'indices', price:7182.82, change:2.99, vol:'390.1M', color:'#059669', badge:'S' }
+                ];
+            }
+
+            function createDefaultState() {
+                return {
+                    lang:'en', activeView:'home', hideBalances:false, demoTrading:true, searchQuery:'',
+                    favorites:['BTC/USDT','ETH/USDT','TRX/USDT','SOL/USDT'],
+                    homeFilter:'favorites', mktCategory:'futures', mktGroup:'crypto', mktSortKey:null, mktSortAsc:false,
+                    futPair:'BTC/USDT', futMarginMode:'Cross', futLeverage:50, futOrderType:'market', futUnit:'BTC', futBottomTab:'positions',
+                    assetsSubTab:'overview', hideZeroAccounts:false,
+                    markets:createInitialMarkets(),
+                    balances:{ USDT:99999.00, BTC:1.5000, ETH:12.0000, SOL:80.0000, BNB:5.0000, XRP:2500.0000, DOGE:15000.0000, TRX:10000.0000 },
+                    futuresMarginBal:549850.25,
+                    accounts:{ funding:0, spot:0, futures:0, options:0, earn:0 },
+                    totalValuationBase:99999.00,
+                    futFilledTrades:[], futOpenOrders:[], futTriggers:[], positions:[],
+                    usedSignalCodes:[],
+                    wheelLastSpin:null,
+                    depositAddressManual:''
+                };
+            }
+
+            let state = loadState();
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.markets)) {
+                            parsed.futTriggers = Array.isArray(parsed.futTriggers) ? parsed.futTriggers : [];
+                            parsed.futOpenOrders = Array.isArray(parsed.futOpenOrders) ? parsed.futOpenOrders : [];
+                            parsed.positions = Array.isArray(parsed.positions) ? parsed.positions : [];
+                            parsed.futFilledTrades = Array.isArray(parsed.futFilledTrades) ? parsed.futFilledTrades : [];
+                            parsed.usedSignalCodes = Array.isArray(parsed.usedSignalCodes) ? parsed.usedSignalCodes : [];
+                            return parsed;
+                        }
+                    }
+                } catch (err) {}
+                return createDefaultState();
+            }
+            function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {} }
+
+            function fmtPrice(val, sym='') {
+                const n = Number(val) || 0;
+                if (sym.includes('DOGE')) return n.toLocaleString('en-US', { minimumFractionDigits:6, maximumFractionDigits:6 });
+                if (sym.includes('TRX')||sym.includes('XLM')||sym.includes('USDC')||sym.includes('ADA')||sym.includes('XRP')||sym.includes('EUR')) return n.toLocaleString('en-US', { minimumFractionDigits:4, maximumFractionDigits:6 });
+                return n.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+            }
+            function fmtMoney(val, dec=2) { if (state.hideBalances) return '********'; return (Number(val)||0).toLocaleString('en-US', { minimumFractionDigits:dec, maximumFractionDigits:dec }); }
+
+            window.showToast = function showToast(msg, isError=false) {
+                const box = document.getElementById('toastContainer'); if (!box) return;
+                const el = document.createElement('div');
+                el.className = 'toast-item' + (isError ? ' error' : '');
+                el.textContent = msg;
+                box.appendChild(el);
+                setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2600);
+            };
+
+            function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key; }
+            function applyI18n() {
+                const active = LANGUAGES.find(l => l.code === state.lang) || LANGUAGES[0];
+                const badgeEl = document.getElementById('langLabel'); if (badgeEl) badgeEl.textContent = active.badge;
+                document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+                renderQuickGrid();
+            }
+            function getMarket(symbol) { return state.markets.find(m => m.symbol === symbol) || state.markets[0]; }
+
+            window.switchView = function switchView(viewName) {
+                state.activeView = viewName;
+                document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === 'view-' + viewName));
+                document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === viewName));
+                renderCurrentView();
+                window.scrollTo({ top:0, behavior:'smooth' });
+            };
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+
+            function renderHome() {
+                document.getElementById('homeBalanceMain').textContent = state.hideBalances ? '********' : fmtMoney(state.totalValuationBase, 2);
+                document.getElementById('homeBalanceApprox').textContent = state.hideBalances ? '≈$********' : '≈$' + fmtMoney(state.totalValuationBase, 2);
+                const featSymbols = ['BTC/USDT','ETH/USDT','TRX/USDT'];
+                document.getElementById('featured3Grid').innerHTML = featSymbols.map(sym => {
+                    const m = getMarket(sym); const isPos = m.change >= 0;
+                    return `<div class="feat-3-card" onclick="openPairInFutures('${m.symbol}')">
+                        <div class="feat-3-pair"><span class="coin-dot" style="background:${m.color}">${m.badge}</span><span>${m.symbol}</span></div>
+                        <div class="feat-3-price tabular">${fmtPrice(m.price, m.symbol)}</div>
+                        <div class="feat-3-chg tabular ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : ''}${m.change.toFixed(2)}%</div>
+                    </div>`;
+                }).join('');
+                document.querySelectorAll('#homeFilterTabs .filter-tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === state.homeFilter));
+                const q = state.searchQuery.trim().toLowerCase();
+                let list = state.markets.filter(m => !q || m.symbol.toLowerCase().includes(q) || m.name.toLowerCase().includes(q));
+                if (state.homeFilter === 'favorites') { list = list.filter(m => state.favorites.includes(m.symbol)); if (list.length === 0) list = state.markets.slice(0, 6); }
+                else if (state.homeFilter === 'gainers') list = [...list].sort((a,b) => b.change - a.change);
+                else if (state.homeFilter === 'losers') list = [...list].sort((a,b) => a.change - b.change);
+                else if (state.homeFilter === 'volume') list = [...list].sort((a,b) => parseFloat(b.vol) - parseFloat(a.vol));
+                document.getElementById('homePairsGrid').innerHTML = list.slice(0, 10).map(m => {
+                    const isFav = state.favorites.includes(m.symbol); const isPos = m.change >= 0;
+                    return `<div class="home-pair-card" onclick="openPairInFutures('${m.symbol}')">
+                        <div><div class="home-pair-sym">${m.base} / USDT</div><div class="home-pair-price tabular ${isPos ? 'pos' : 'neg'}">${fmtPrice(m.price, m.symbol)}</div><div class="home-pair-chg tabular ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : ''}${m.change.toFixed(2)}%</div></div>
+                        <button class="star-check-btn ${isFav ? '' : 'unfav'}" onclick="event.stopPropagation(); toggleFavorite('${m.symbol}')" title="Favorite">${isFav ? '✓' : '+'}</button>
+                    </div>`;
+                }).join('');
+            }
+
+            function renderQuickGrid() {
+                const grid = document.getElementById('quickGrid'); if (!grid) return;
+                grid.innerHTML = QUICK_ACTIONS.map(item => `<button class="quick-item" onclick="handleQuickAction('${item.id}')"><div class="quick-icon-box">${item.icon}</div><span class="quick-label">${t(item.key)}</span></button>`).join('');
+            }
+
+            window.handleQuickAction = function (id) {
+                if (id === 'deposit') return openDepositModal();
+                if (id === 'futures') return switchView('futures');
+                if (id === 'invite') return openInfoModal(t('qaInvite'), 'Referral Code: NEX194 · Share your simulation invite link to earn bonus trial USDT.');
+                if (id === 'mining') return openInfoModal(t('qaMining'), 'Simulated hash-rate pool active · Daily yield distributed in USDT simulation credits.');
+                if (id === 'box') return openWheelModal();
+                if (id === 'help') return ntOpenSupportModal();
+                switchView('copy');
+            };
+
+            window.toggleFavorite = function (symbol) {
+                const idx = state.favorites.indexOf(symbol);
+                if (idx >= 0) { state.favorites.splice(idx, 1); showToast(`Removed ${symbol} from Favorites`); }
+                else { state.favorites.push(symbol); showToast(`Added ${symbol} to Favorites`); }
+                saveState(); renderCurrentView();
+            };
+            window.openPairInFutures = function (symbol) { state.futPair = symbol; saveState(); switchView('futures'); };
+
+            function renderMarkets() {
+                document.querySelectorAll('#mktCatStrip .mkt-cat-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.cat === state.mktCategory));
+                document.querySelectorAll('#mktSubPills .subpill-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.group === state.mktGroup));
+                const q = state.searchQuery.trim().toLowerCase();
+                let rows = state.markets.filter(m => {
+                    const matchQuery = !q || m.symbol.toLowerCase().includes(q) || m.name.toLowerCase().includes(q);
+                    if (!matchQuery) return false;
+                    if (state.mktCategory === 'favorites') return state.favorites.includes(m.symbol);
+                    return m.group === state.mktGroup;
+                });
+                if (state.mktSortKey) {
+                    const dir = state.mktSortAsc ? 1 : -1;
+                    rows = [...rows].sort((a,b) => { if (state.mktSortKey === 'symbol') return a.symbol.localeCompare(b.symbol) * dir; if (state.mktSortKey === 'price') return (a.price - b.price) * dir; if (state.mktSortKey === 'change') return (a.change - b.change) * dir; return 0; });
+                }
+                document.getElementById('marketsTableBody').innerHTML = rows.map(m => {
+                    const isPos = m.change >= 0;
+                    return `<div class="mkt-row" onclick="openPairInFutures('${m.symbol}')">
+                        <div><div class="mkt-sym-main">${m.base} <span style="font-size:11px;font-weight:500;color:var(--text-muted);">/${m.symbol.split('/')[1] || 'USDT'}</span></div><div class="mkt-sym-sub tabular">24h Vol ${m.vol}</div></div>
+                        <div><div class="mkt-price-main tabular ${isPos ? 'pos' : 'neg'}">${fmtPrice(m.price, m.symbol)}</div><div class="mkt-price-sub tabular">≈$${fmtPrice(m.price, m.symbol)}</div></div>
+                        <div class="pct-badge tabular ${isPos ? 'up' : 'down'}">${isPos ? '+' : ''}${m.change.toFixed(2)}%</div>
+                    </div>`;
+                }).join('') || `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:12px;">No matching pairs</div>`;
+            }
+
+            function buildOrderBookRows(midPrice, isAsk, count=4, stepFactor=0.00015) {
+                const rows = [];
+                for (let i = 1; i <= count; i++) {
+                    const delta = midPrice * stepFactor * i;
+                    const p = isAsk ? midPrice + delta : Math.max(0.0001, midPrice - delta);
+                    const amt = ((i * 0.317 + (midPrice % 1) * 0.4) % 3.2 + 0.0012).toFixed(4);
+                    rows.push({ price:p, amount:amt });
+                }
+                return isAsk ? rows.reverse() : rows;
+            }
+
+            function calcPositionPnl(pos, currentPrice) {
+                const diff = pos.side === 'long' ? (currentPrice - pos.entryPrice) : (pos.entryPrice - currentPrice);
+                const pnl = diff * pos.sizeBtc;
+                const roi = pos.marginUsdt > 0 ? (pnl / pos.marginUsdt) * 100 : 0;
+                const liqPrice = pos.side === 'long' ? Math.max(0, pos.entryPrice * (1 - 0.85 / pos.leverage)) : pos.entryPrice * (1 + 0.85 / pos.leverage);
+                return { pnl, roi, liqPrice };
+            }
+
+            function evaluateFuturesOrdersAndStops() {
+                let changed = false;
+                for (let i = state.futOpenOrders.length - 1; i >= 0; i--) {
+                    const ord = state.futOpenOrders[i]; const m = getMarket(ord.pair); if (!m) continue;
+                    const shouldFill = (ord.side === 'buy' && m.price <= ord.price) || (ord.side === 'sell' && m.price >= ord.price);
+                    if (shouldFill) {
+                        const marginNeeded = (ord.size * ord.price) / (ord.leverage || 20);
+                        state.positions.unshift({ id:'POS-' + Math.floor(1000 + Math.random() * 9000), pair:ord.pair, side:ord.side === 'buy' ? 'long' : 'short', mode:ord.mode || 'Cross', leverage:ord.leverage || 20, entryPrice:ord.price, sizeBtc:ord.size, marginUsdt:marginNeeded, tpPrice:ord.tpPrice || null, slPrice:ord.slPrice || null });
+                        state.futOpenOrders.splice(i, 1);
+                        state.futFilledTrades.unshift({ id:'FF-' + Math.floor(1000 + Math.random() * 9000), pair:ord.pair, side:ord.side === 'buy' ? 'long' : 'short', action:'Limit Fill', price:ord.price, sizeBtc:ord.size, leverage:ord.leverage || 20, pnl:null, time:new Date().toLocaleTimeString() });
+                        showToast(`Futures Limit ${ord.side.toUpperCase()} filled: ${ord.size.toFixed(4)} ${m.base} @ ${fmtPrice(ord.price, ord.pair)}`);
+                        changed = true;
+                    }
+                }
+                for (let i = state.positions.length - 1; i >= 0; i--) {
+                    const pos = state.positions[i]; const m = getMarket(pos.pair); if (!m) continue;
+                    let hitReason = null;
+                    if (pos.side === 'long') { if (pos.tpPrice && m.price >= pos.tpPrice) hitReason = 'Take Profit'; else if (pos.slPrice && m.price <= pos.slPrice) hitReason = 'Stop Loss'; }
+                    else { if (pos.tpPrice && m.price <= pos.tpPrice) hitReason = 'Take Profit'; else if (pos.slPrice && m.price >= pos.slPrice) hitReason = 'Stop Loss'; }
+                    if (hitReason) {
+                        const { pnl } = calcPositionPnl(pos, m.price);
+                        state.futuresMarginBal += Math.max(0, pos.marginUsdt + pnl);
+                        state.positions.splice(i, 1);
+                        state.futFilledTrades.unshift({ id:'FF-' + Math.floor(1000 + Math.random() * 9000), pair:pos.pair, side:pos.side, action:hitReason, price:m.price, sizeBtc:pos.sizeBtc, leverage:pos.leverage, pnl, time:new Date().toLocaleTimeString() });
+                        showToast(`${hitReason} triggered on ${pos.pair} (${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} USDT)`);
+                        changed = true;
+                    }
+                }
+                if (changed) saveState();
+            }
+
+            function renderFutures() {
+                const m = getMarket(state.futPair); const isPos = m.change >= 0;
+                document.getElementById('futActivePairLabel').textContent = m.symbol;
+                const fChg = document.getElementById('futHeaderChange');
+                fChg.textContent = `${isPos ? '+' : ''}${m.change.toFixed(2)}%`; fChg.className = `tabular ${isPos ? 'pos' : 'neg'}`;
+                document.getElementById('futMarginModeSelect').value = state.futMarginMode;
+                document.getElementById('futLeverageSelect').value = String(state.futLeverage);
+                document.getElementById('futOrderTypeSelect').value = state.futOrderType;
+                document.getElementById('futLimitPriceBox').style.display = state.futOrderType === 'limit' ? 'flex' : 'none';
+                document.getElementById('futUnitBtcBtn').classList.toggle('active', state.futUnit === 'BTC');
+                document.getElementById('futUnitUsdtBtn').classList.toggle('active', state.futUnit === 'USDT');
+                document.getElementById('futUnitLabel').textContent = state.futUnit;
+                document.getElementById('futAvailBal').textContent = `${fmtMoney(state.futuresMarginBal, 2)} USDT`;
+                const maxBtc = m.price > 0 ? (state.futuresMarginBal * state.futLeverage) / m.price : 0;
+                document.getElementById('futMaxLong').textContent = `${maxBtc.toFixed(2)} BTC`;
+                document.getElementById('futMaxShort').textContent = `${maxBtc.toFixed(2)} BTC`;
+                updateFuturesMarginEstimate();
+                document.getElementById('futAsksList').innerHTML = buildOrderBookRows(m.price, true, 4, 0.0001).map(r => `<div class="ob-row ask-bg tabular" onclick="fillFuturesPrice(${r.price})"><span class="neg" style="font-weight:700;">${fmtPrice(r.price, m.symbol)}</span><span style="color:var(--text-primary);">${Number(r.amount).toFixed(3)}</span></div>`).join('');
+                document.getElementById('futBidsList').innerHTML = buildOrderBookRows(m.price, false, 4, 0.0001).map(r => `<div class="ob-row bid-bg tabular" onclick="fillFuturesPrice(${r.price})"><span class="pos" style="font-weight:700;">${fmtPrice(r.price, m.symbol)}</span><span style="color:var(--text-primary);">${Number(r.amount).toFixed(3)}</span></div>`).join('');
+                document.getElementById('futMidPrice').textContent = fmtPrice(m.price, m.symbol);
+                document.getElementById('futMidApprox').textContent = `≈$${fmtPrice(m.price, m.symbol)}`;
+                renderFuturesBottom();
+            }
+            window.fillFuturesPrice = function (price) { state.futOrderType = 'limit'; document.getElementById('futOrderTypeSelect').value = 'limit'; document.getElementById('futLimitPriceBox').style.display = 'flex'; document.getElementById('futLimitPriceInput').value = Number(price).toFixed(2); updateFuturesMarginEstimate(); };
+            function getFuturesSizeBtc() { const m = getMarket(state.futPair); const raw = parseFloat(document.getElementById('futSizeInput').value) || 0; return state.futUnit === 'BTC' ? raw : (m.price > 0 ? raw / m.price : 0); }
+            function updateFuturesMarginEstimate() { const m = getMarket(state.futPair); const execPrice = state.futOrderType === 'limit' ? (parseFloat(document.getElementById('futLimitPriceInput').value) || m.price) : m.price; const reqMargin = state.futLeverage > 0 ? (getFuturesSizeBtc() * execPrice) / state.futLeverage : 0; const text = `${reqMargin.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 })} USDT`; document.getElementById('futEstMarginLong').textContent = text; document.getElementById('futEstMarginShort').textContent = text; }
+            function applyFuturesSlider(pct) { const m = getMarket(state.futPair); const execPrice = state.futOrderType === 'limit' ? (parseFloat(document.getElementById('futLimitPriceInput').value) || m.price) : m.price; document.getElementById('futSlider').value = pct; const notional = (state.futuresMarginBal * (pct / 100)) * state.futLeverage; document.getElementById('futSizeInput').value = pct > 0 ? (state.futUnit === 'BTC' ? (notional / execPrice).toFixed(4) : notional.toFixed(2)) : ''; updateFuturesMarginEstimate(); }
+
+            function openFuturesPosition(side) {
+                const m = getMarket(state.futPair); const btcQty = getFuturesSizeBtc();
+                if (!btcQty || btcQty <= 0) return showToast('Enter a position size', true);
+                const isLimit = state.futOrderType === 'limit'; const rawLimit = parseFloat(document.getElementById('futLimitPriceInput').value);
+                if (isLimit && (!rawLimit || rawLimit <= 0)) return showToast('Enter a valid limit price', true);
+                const execPrice = isLimit ? rawLimit : m.price; const marginNeeded = (btcQty * execPrice) / state.futLeverage;
+                if (marginNeeded > state.futuresMarginBal) return showToast('Insufficient futures margin balance', true);
+                const tpEnabled = document.getElementById('futTpSlToggle')?.checked;
+                const tpVal = tpEnabled ? parseFloat(document.getElementById('futTpInput')?.value) : NaN;
+                const slVal = tpEnabled ? parseFloat(document.getElementById('futSlInput')?.value) : NaN;
+                const tpPrice = Number.isFinite(tpVal) && tpVal > 0 ? tpVal : null;
+                const slPrice = Number.isFinite(slVal) && slVal > 0 ? slVal : null;
+                state.futuresMarginBal -= marginNeeded;
+                if (isLimit) { state.futOpenOrders.push({ id:'FO-' + Math.floor(1000 + Math.random() * 9000), pair:m.symbol, side:side === 'long' ? 'buy' : 'sell', type:'limit', price:execPrice, size:btcQty, leverage:state.futLeverage, mode:state.futMarginMode, tpPrice, slPrice }); showToast(`Futures Limit ${side.toUpperCase()} placed @ ${fmtPrice(execPrice, m.symbol)}`); }
+                else { state.positions.unshift({ id:'POS-' + Math.floor(1000 + Math.random() * 9000), pair:m.symbol, side, mode:state.futMarginMode, leverage:state.futLeverage, entryPrice:m.price, sizeBtc:btcQty, marginUsdt:marginNeeded, tpPrice, slPrice }); state.futFilledTrades.unshift({ id:'FF-' + Math.floor(1000 + Math.random() * 9000), pair:m.symbol, side, action:'Open Market', price:m.price, sizeBtc:btcQty, leverage:state.futLeverage, pnl:null, time:new Date().toLocaleTimeString() }); showToast(`Opened ${side.toUpperCase()} ${btcQty.toFixed(4)} BTC @ ${fmtPrice(m.price, m.symbol)}`); }
+                document.getElementById('futSizeInput').value = ''; document.getElementById('futSlider').value = 0;
+                updateFuturesMarginEstimate(); saveState(); renderFutures();
+            }
+            window.cancelFuturesOrder = function (orderId) { const idx = state.futOpenOrders.findIndex(o => o.id === orderId); if (idx < 0) return; const ord = state.futOpenOrders[idx]; state.futuresMarginBal += (ord.size * ord.price) / (ord.leverage || 20); state.futOpenOrders.splice(idx, 1); saveState(); renderFutures(); };
+            window.closeFuturesPosition = function (posId) { const idx = state.positions.findIndex(p => p.id === posId); if (idx < 0) return; const pos = state.positions[idx]; const m = getMarket(pos.pair); const { pnl } = calcPositionPnl(pos, m.price); state.futuresMarginBal = Math.max(0, state.futuresMarginBal + pos.marginUsdt + pnl); state.positions.splice(idx, 1); state.futFilledTrades.unshift({ id:'FF-' + Math.floor(1000 + Math.random() * 9000), pair:pos.pair, side:pos.side, action:'Close Position', price:m.price, sizeBtc:pos.sizeBtc, leverage:pos.leverage, pnl, time:new Date().toLocaleTimeString() }); saveState(); showToast(`Closed ${pos.pair} (${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} USDT)`); renderFutures(); };
+
+            function renderFuturesBottom() {
+                document.getElementById('futPosCount').textContent = state.positions.length;
+                document.getElementById('futOrdCount').textContent = state.futOpenOrders.length;
+                document.getElementById('futTrigCount').textContent = state.futTriggers.length;
+                const fFilledEl = document.getElementById('futFilledCount'); if (fFilledEl) fFilledEl.textContent = state.futFilledTrades.length;
+                document.querySelectorAll('#view-futures .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.futtab === state.futBottomTab));
+                const box = document.getElementById('futBottomContent');
+                if (state.futBottomTab === 'positions') {
+                    box.innerHTML = state.positions.map(pos => {
+                        const m = getMarket(pos.pair); const { pnl, roi, liqPrice } = calcPositionPnl(pos, m.price);
+                        const isLong = pos.side === 'long';
+                        const tpslStr = (pos.tpPrice || pos.slPrice) ? `${pos.tpPrice ? fmtPrice(pos.tpPrice, pos.pair) : '--'} / ${pos.slPrice ? fmtPrice(pos.slPrice, pos.pair) : '--'}` : '-- / --';
+                        return `<div class="order-card-item">
+                            <div class="order-card-top"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="side-badge ${isLong ? 'buy' : 'sell'}">${isLong ? 'Long' : 'Short'}</span><strong style="font-size:12.5px;">${pos.pair.replace('/', '')} Perpetual</strong><span style="font-size:10.5px;background:var(--bg-muted);padding:1px 6px;border-radius:4px;font-weight:600;">${pos.mode} ${pos.leverage}X</span></div><button class="cancel-link-btn" onclick="closeFuturesPosition('${pos.id}')">Close</button></div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;"><div><div style="font-size:10.5px;color:var(--text-muted);">Unrealized PnL (USDT)</div><div class="tabular ${pnl >= 0 ? 'pos' : 'neg'}" style="font-size:13px;font-weight:800;">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}</div></div><div style="text-align:right;"><div style="font-size:10.5px;color:var(--text-muted);">ROI</div><div class="tabular ${roi >= 0 ? 'pos' : 'neg'}" style="font-size:13px;font-weight:800;">${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%</div></div></div>
+                            <div class="order-kv-row"><span>Entry Price</span><strong class="tabular">${fmtPrice(pos.entryPrice, pos.pair)}</strong></div>
+                            <div class="order-kv-row"><span>Mark Price</span><strong class="tabular">${fmtPrice(m.price, pos.pair)}</strong></div>
+                            <div class="order-kv-row"><span>Est. Liq. Price</span><strong class="tabular">${fmtPrice(liqPrice, pos.pair)}</strong></div>
+                            <div class="order-kv-row"><span>TP / SL</span><strong class="tabular">${tpslStr}</strong></div>
+                        </div>`;
+                    }).join('') || `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">No open positions</div>`;
+                } else if (state.futBottomTab === 'orders') {
+                    box.innerHTML = state.futOpenOrders.map(o => `<div class="order-card-item"><div class="order-card-top"><div style="display:flex;align-items:center;gap:6px;"><span class="side-badge ${o.side === 'buy' ? 'buy' : 'sell'}">${o.side.toUpperCase()}</span><strong style="font-size:12.5px;">${o.pair} Perpetual</strong></div><button class="cancel-link-btn" onclick="cancelFuturesOrder('${o.id}')">Cancel</button></div><div class="order-kv-row"><span>Order Price</span><strong class="tabular">${fmtPrice(o.price, o.pair)}</strong></div><div class="order-kv-row"><span>Size (BTC)</span><strong class="tabular">${o.size.toFixed(4)}</strong></div></div>`).join('') || `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">No open futures orders</div>`;
+                } else if (state.futBottomTab === 'filled') {
+                    box.innerHTML = state.futFilledTrades.map(tr => { const isLong = tr.side === 'long'; const hasPnl = typeof tr.pnl === 'number' && !Number.isNaN(tr.pnl); return `<div class="order-card-item"><div class="order-card-top"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="side-badge ${isLong ? 'buy' : 'sell'}">${isLong ? 'LONG' : 'SHORT'}</span><strong style="font-size:12.5px;">${tr.pair}</strong><span style="font-size:10.5px;background:var(--bg-muted);padding:1px 6px;border-radius:4px;font-weight:600;">${tr.action} · ${tr.leverage}X</span></div><span class="tabular" style="font-size:11px;color:var(--text-muted);">${tr.time}</span></div><div class="order-kv-row"><span>Fill Price</span><strong class="tabular">${fmtPrice(tr.price, tr.pair)} USDT</strong></div><div class="order-kv-row"><span>Size (BTC)</span><strong class="tabular">${Number(tr.sizeBtc).toFixed(4)}</strong></div>${hasPnl ? `<div class="order-kv-row"><span>Realized PnL</span><strong class="tabular ${tr.pnl >= 0 ? 'pos' : 'neg'}">${tr.pnl >= 0 ? '+' : ''}${tr.pnl.toFixed(2)} USDT</strong></div>` : ''}</div>`; }).join('') || `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">No filled futures trades yet.</div>`;
+                } else { box.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">No trigger orders</div>`; }
+            }
+
+            function renderAssets() {
+                document.querySelectorAll('#assetsSubTabs .assets-subtab').forEach(btn => btn.classList.toggle('active', btn.dataset.atab === state.assetsSubTab));
+                document.getElementById('demoSwitchDot').classList.toggle('off', !state.demoTrading);
+                const subMap = { overview:state.totalValuationBase, funding:state.accounts.funding, spot:state.accounts.spot + (state.balances.USDT || 0), futures:state.accounts.futures + state.futuresMarginBal, options:state.accounts.options, earn:state.accounts.earn };
+                const shownVal = subMap[state.assetsSubTab] ?? state.totalValuationBase;
+                document.getElementById('assetsTotalMain').textContent = state.hideBalances ? '********' : fmtMoney(shownVal, 2);
+                document.getElementById('assetsTotalApprox').textContent = state.hideBalances ? '≈$********' : '≈$' + fmtMoney(shownVal, 2);
+                const accountRows = [
+                    { key:'funding', labelKey:'fundingAcc', bal:state.accounts.funding, icon:'💳' },
+                    { key:'spot',    labelKey:'spotAcc',    bal:state.accounts.spot + (state.balances.USDT || 0), icon:'👛' },
+                    { key:'futures', labelKey:'futuresAcc', bal:state.accounts.futures + state.futuresMarginBal, icon:'📉' },
+                    { key:'options', labelKey:'optionsAcc', bal:state.accounts.options, icon:'⏱️' },
+                    { key:'earn',    labelKey:'earnAcc',    bal:state.accounts.earn, icon:'📊' }
+                ].filter(a => !state.hideZeroAccounts || a.bal > 0);
+                document.getElementById('accountsListContainer').innerHTML = accountRows.map(acc => {
+                    const label = t(acc.labelKey);
+                    return `<div class="account-list-row" onclick="inspectAccount('${acc.key}', '${label.replace(/'/g, '')}', ${acc.bal})"><div class="acc-left"><div class="acc-icon">${acc.icon}</div><div><div class="acc-name">${label}</div><div class="acc-bal tabular">${state.hideBalances ? '********' : fmtMoney(acc.bal, 2)} USDT</div></div></div><span style="color:var(--text-muted);font-size:14px;">&gt;</span></div>`;
+                }).join('');
+            }
+            window.inspectAccount = function (key, name, bal) { openInfoModal(name, `Account Balance: ${fmtMoney(bal, 2)} USDT\nSimulation Mode: ${state.demoTrading ? 'Enabled' : 'Standard'}`); };
+
+            const tvChartState = { active:false, symbol:'BTC/USDT', isFullscreen:false };
+            function openCandlestickModal(symbol) {
+                const m = getMarket(symbol || state.futPair || 'BTC/USDT'); tvChartState.active = true; tvChartState.symbol = m.symbol;
+                document.getElementById('modalTitle').textContent = `${m.symbol} · ${fmtPrice(m.price, m.symbol)}`;
+                document.getElementById('modalBody').innerHTML = `<div class="tv-toolbar"><div class="tv-mode-switch"><button class="tv-mode-btn active">TradingView Live</button></div><button class="tv-fs-btn" id="tvFullscreenBtn" onclick="toggleTvFullscreen()">⛶ Full Screen</button></div><div id="tvEmbedContainer" class="tv-embed-wrap"></div><div id="tvResizeHandle" class="tv-resize-handle"><span class="tv-resize-grip"></span><span>↕ Drag to resize chart</span></div><div style="display:flex;justify-content:space-between;margin-top:10px;gap:8px;"><button class="btn-pill btn-primary-pill" style="flex:1;" onclick="closeModal(); openPairInFutures('${m.symbol}')">Trade Futures</button></div>`;
+                openModal(); loadTradingViewWidget(m.symbol); bindChartResizeHandle();
+            }
+            function loadTradingViewWidget(symbol) { const container = document.getElementById('tvEmbedContainer'); if (!container) return; container.innerHTML = ''; const script = document.createElement('script'); script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'; script.async = true; script.textContent = JSON.stringify({ autosize:true, symbol:'BINANCE:' + symbol.replace('/', ''), interval:'15', theme:document.documentElement.getAttribute('data-theme') || 'dark', style:'1', locale:'en', allow_symbol_change:true }); container.appendChild(script); }
+            window.toggleTvFullscreen = function () { tvChartState.isFullscreen = !tvChartState.isFullscreen; document.getElementById('genericModalBackdrop')?.classList.toggle('is-fullscreen', tvChartState.isFullscreen); document.getElementById('genericModalCard')?.classList.toggle('is-fullscreen', tvChartState.isFullscreen); };
+            function bindChartResizeHandle() {
+                const handle = document.getElementById('tvResizeHandle'); if (!handle) return;
+                let startY = 0, startH = 0;
+                const onMove = e => { const box = document.getElementById('tvEmbedContainer'); if (!box) return; const y = e.touches?.[0]?.clientY ?? e.clientY; box.style.height = Math.max(180, Math.min(window.innerHeight - 160, Math.round(startH + (y - startY)))) + 'px'; };
+                const onUp = () => { handle.classList.remove('dragging'); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); document.removeEventListener('touchmove', onMove); document.removeEventListener('touchend', onUp); };
+                const onDown = e => { const box = document.getElementById('tvEmbedContainer'); if (!box) return; startY = e.touches?.[0]?.clientY ?? e.clientY; startH = box.getBoundingClientRect().height || 360; handle.classList.add('dragging'); document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp); document.addEventListener('touchmove', onMove, { passive:false }); document.addEventListener('touchend', onUp); };
+                handle.addEventListener('mousedown', onDown); handle.addEventListener('touchstart', onDown, { passive:false });
+            }
+
+            /* ---------- DEPOSIT (editable address) ---------- */
+            function openDepositModal() {
+                document.getElementById('modalTitle').textContent = t('deposit') + ' (USDT)';
+                document.getElementById('modalBody').innerHTML = `
+                    <div class="nt-field">
+                        <label>Deposit Address (ERC20 / USDT)</label>
+                        <input id="depositAddressInput" class="nt-input" style="font-family:'Courier New',monospace;font-size:12px;" placeholder="0x..." value="" />
+                        <div style="display:flex;gap:8px;margin-top:8px;">
+                            <button class="btn-pill btn-primary-pill" style="flex:1;height:34px;font-size:12px;" onclick="saveDepositAddress()">Save Address</button>
+                            <button class="btn-pill btn-secondary-pill" style="flex:1;height:34px;font-size:12px;" onclick="copyDepositAddress()">Copy</button>
+                            <button class="btn-pill btn-secondary-pill" style="flex:1;height:34px;font-size:12px;" onclick="clearDepositAddress()">Clear</button>
+                        </div>
+                        <div id="depositAddrHint" style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.5;"></div>
+                    </div>
+                    <div class="nt-field">
+                        <label>Amount (USDT)</label>
+                        <input id="depositAmountInput" type="number" min="1" value="10000" class="tabular nt-input" />
+                    </div>
+                    <button class="btn-pill btn-primary-pill" style="width:100%;" onclick="confirmDeposit()">Confirm Deposit</button>`;
+                // Prefill from current resolved address
+                setTimeout(async () => {
+                    const input = document.getElementById('depositAddressInput');
+                    if (!input) return;
+                    let addr = state.depositAddressManual || '';
+                    if (!addr && typeof window.ntResolveDepositAddress === 'function') {
+                        try { addr = await window.ntResolveDepositAddress(); } catch (e) {}
+                    }
+                    if (addr) input.value = addr;
+                    const hint = document.getElementById('depositAddrHint');
+                    if (hint) hint.textContent = addr ? 'This is the address deposits will be credited to. You can edit it.' : 'Enter the deposit address you want to use.';
+                }, 50);
+                openModal();
+            }
+            window.saveDepositAddress = async function () {
+                const input = document.getElementById('depositAddressInput');
+                const raw = (input?.value || '').trim();
+                if (!raw) return showToast('Enter an address first', true);
+                let addr = raw;
+                try { if (typeof ethers !== 'undefined') addr = ethers.getAddress(raw); } catch (e) { return showToast('Invalid address: ' + e.message, true); }
+                state.depositAddressManual = addr;
+                saveState();
+                if (sb && ntUser && !String(ntUser.id).startsWith('demo-')) {
+                    try { await sb.from('config').upsert({ key:'manual_deposit_address', value:addr, updated_at:new Date().toISOString() }); } catch (e) {}
+                }
+                const hint = document.getElementById('depositAddrHint');
+                if (hint) hint.textContent = '✓ Address saved — deposits will be credited here.';
+                showToast('Deposit address saved');
+            };
+            window.copyDepositAddress = function () {
+                const input = document.getElementById('depositAddressInput');
+                const v = (input?.value || '').trim();
+                if (!v) return showToast('No address to copy', true);
+                if (navigator.clipboard) navigator.clipboard.writeText(v);
+                showToast('Copied');
+            };
+            window.clearDepositAddress = async function () {
+                state.depositAddressManual = '';
+                saveState();
+                const input = document.getElementById('depositAddressInput'); if (input) input.value = '';
+                if (sb && ntUser && !String(ntUser.id).startsWith('demo-')) {
+                    try { await sb.from('config').delete().eq('key', 'manual_deposit_address'); } catch (e) {}
+                }
+                const hint = document.getElementById('depositAddrHint'); if (hint) hint.textContent = 'Address cleared.';
+                showToast('Deposit address cleared');
+            };
+            window.confirmDeposit = async function () {
+                const amt = parseFloat(document.getElementById('depositAmountInput').value);
+                if (!amt || amt <= 0) return showToast('Enter a positive amount', true);
+                if (sb && ntUser && !String(ntUser.id).startsWith('demo-')) {
+                    try {
+                        const { error } = await sb.from('deposits').insert({ user_id:ntUser.id, username:ntProfile?.username || ntUser.email, uid:ntProfile?.uid || '', amount:amt, asset:'USDT', network:'ERC20', status:'pending', created_at:new Date().toISOString() });
+                        if (error) throw error;
+                        closeModal(); showToast(`Deposit of ${amt.toLocaleString('en-US')} USDT submitted — awaiting network confirmation`); return;
+                    } catch (e) { showToast('Deposit failed: ' + (e.message || 'unknown error'), true); return; }
+                }
+                state.balances.USDT = (state.balances.USDT || 0) + amt; state.futuresMarginBal += amt; state.totalValuationBase += amt;
+                saveState(); closeModal(); showToast(`Deposited +${amt.toLocaleString('en-US')} USDT`); renderCurrentView();
+            };
+
+            function openWithdrawModal() { if (typeof window.ntOpenWithdrawModal === 'function') return window.ntOpenWithdrawModal(); document.getElementById('modalTitle').textContent = t('withdraw') + ' (USDT)'; document.getElementById('modalBody').innerHTML = `<div class="input-group-box"><input id="withdrawAmountInput" type="number" min="1" value="1000" class="tabular" /><span class="unit-tag">USDT</span></div><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="confirmWithdraw()">Confirm Withdraw</button>`; openModal(); }
+            window.confirmWithdraw = function () { const amt = parseFloat(document.getElementById('withdrawAmountInput').value); if (!amt || amt <= 0 || amt > (state.balances.USDT || 0)) return showToast('Invalid amount', true); state.balances.USDT -= amt; state.totalValuationBase = Math.max(0, state.totalValuationBase - amt); saveState(); closeModal(); showToast(`Withdrew ${amt.toLocaleString('en-US')} USDT`); renderCurrentView(); };
+
+            function openTransferModal() { document.getElementById('modalTitle').textContent = t('transfer') + ' (Spot ⇄ Futures)'; document.getElementById('modalBody').innerHTML = `<select id="transferDirSelect" class="mini-select" style="margin-bottom:8px;"><option value="toFutures">Spot → Futures</option><option value="toSpot">Futures → Spot</option></select><div class="input-group-box"><input id="transferAmtInput" type="number" min="1" value="5000" class="tabular" /><span class="unit-tag">USDT</span></div><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="confirmTransfer()">Transfer Now</button>`; openModal(); }
+            window.confirmTransfer = function () { const dir = document.getElementById('transferDirSelect').value; const amt = parseFloat(document.getElementById('transferAmtInput').value); if (!amt || amt <= 0) return showToast('Enter a valid amount', true); if (dir === 'toFutures') { if ((state.balances.USDT || 0) < amt) return showToast('Insufficient Spot USDT', true); state.balances.USDT -= amt; state.futuresMarginBal += amt; } else { if (state.futuresMarginBal < amt) return showToast('Insufficient Futures USDT', true); state.futuresMarginBal -= amt; state.balances.USDT = (state.balances.USDT || 0) + amt; } saveState(); closeModal(); showToast(`Transferred ${amt.toLocaleString('en-US')} USDT`); renderCurrentView(); };
+
+            /* ---------- SPIN THE WHEEL ---------- */
+            const WHEEL_PRIZES = [
+                { label:'iPhone 16 Pro', emoji:'📱', color:'#F6465D', weight:0, big:true },
+                { label:'No Win',        emoji:'😢', color:'#5E6673', weight:45, big:false },
+                { label:'MacBook Pro',   emoji:'💻', color:'#F6465D', weight:0, big:true },
+                { label:'Free Signal',   emoji:'📈', color:'#0ECB81', weight:20, big:false, signal:true },
+                { label:'1000 USDT',     emoji:'💰', color:'#F6465D', weight:0, big:true },
+                { label:'Try Again',     emoji:'🎯', color:'#3B4252', weight:25, big:false },
+                { label:'+5 USDT Bonus', emoji:'🎁', color:'#0ECB81', weight:10, big:false, bonus:5 },
+                { label:'No Win',        emoji:'😢', color:'#5E6673', weight:45, big:false }
+            ];
+            let wheelRotation = 0;
+            let wheelSpinning = false;
+
+            function drawWheel(canvas) {
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width, h = canvas.height;
+                const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 4;
+                ctx.clearRect(0, 0, w, h);
+                const n = WHEEL_PRIZES.length;
+                const slice = (Math.PI * 2) / n;
+                for (let i = 0; i < n; i++) {
+                    const start = i * slice;
+                    const end = start + slice;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, R, start, end);
+                    ctx.closePath();
+                    ctx.fillStyle = WHEEL_PRIZES[i].color;
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(0,0,0,.25)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    // label
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(start + slice / 2);
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 13px -apple-system, sans-serif';
+                    ctx.fillText(WHEEL_PRIZES[i].emoji + ' ' + WHEEL_PRIZES[i].label, R - 14, 5);
+                    ctx.restore();
+                }
+            }
+
+            function spinWheel() {
+                if (wheelSpinning) return;
+                if (!canSpinWheel()) { showToast('Already spun today — come back tomorrow!', true); return; }
+                const canvas = document.getElementById('wheelCanvas');
+                if (!canvas) return;
+                wheelSpinning = true;
+                const btn = document.getElementById('wheelSpinBtn'); if (btn) btn.disabled = true;
+
+                // Weighted pick from non-big prizes only
+                const eligible = WHEEL_PRIZES.map((p, i) => ({ p, i })).filter(x => x.p.weight > 0);
+                const totalW = eligible.reduce((s, x) => s + x.p.weight, 0);
+                let r = Math.random() * totalW;
+                let winner = eligible[0];
+                for (const x of eligible) { if (r < x.p.weight) { winner = x; break; } r -= x.p.weight; }
+
+                const n = WHEEL_PRIZES.length;
+                const sliceAngle = (Math.PI * 2) / n;
+                const winnerCenter = winner.i * sliceAngle + sliceAngle / 2;
+                // pointer at top (12 o'clock) — rotate so winner slice center lands at top
+                const targetRotation = (Math.PI * 2) * 6 - winnerCenter; // 6 full turns
+                const startRot = wheelRotation;
+                const endRot = targetRotation;
+                const duration = 3800;
+                const t0 = performance.now();
+
+                function frame(now) {
+                    const elapsed = now - t0;
+                    const t = Math.min(1, elapsed / duration);
+                    const ease = 1 - Math.pow(1 - t, 3);
+                    const rot = startRot + (endRot - startRot) * ease;
+                    canvas.style.transform = `rotate(${rot}rad)`;
+                    if (t < 1) requestAnimationFrame(frame);
+                    else {
+                        wheelRotation = endRot % (Math.PI * 2);
+                        wheelSpinning = false;
+                        state.wheelLastSpin = new Date().toISOString().slice(0, 10);
+                        saveState();
+                        resolveWheelPrize(winner.p);
+                    }
+                }
+                requestAnimationFrame(frame);
+            }
+
+            function canSpinWheel() {
+                const today = new Date().toISOString().slice(0, 10);
+                return state.wheelLastSpin !== today;
+            }
+
+            function resolveWheelPrize(prize) {
+                if (prize.signal) {
+                    const code = String(Math.floor(1000 + Math.random() * 9000));
+                    document.getElementById('modalBody').innerHTML = `
+                        <div class="wheel-result">
+                            <div class="emoji">📈</div>
+                            <h3>You won a Free Trading Signal!</h3>
+                            <p>Use this 4-digit code in the Copy Trading screen:</p>
+                            <div class="wheel-code">${code}</div>
+                            <p style="margin-top:12px;">Head to <b>Copy</b> → tap 🔐 Copy → enter <b>${code}</b>.</p>
+                            <button class="btn-pill btn-primary-pill" style="width:100%;margin-top:16px;" onclick="closeModal(); switchView('copy');">Go to Copy Trading</button>
+                        </div>`;
+                } else if (prize.bonus) {
+                    state.balances.USDT = (state.balances.USDT || 0) + prize.bonus;
+                    state.totalValuationBase += prize.bonus;
+                    saveState();
+                    document.getElementById('modalBody').innerHTML = `
+                        <div class="wheel-result">
+                            <div class="emoji">🎁</div>
+                            <h3>You won +${prize.bonus} USDT!</h3>
+                            <p>Small bonus credited to your account.</p>
+                            <button class="btn-pill btn-primary-pill" style="width:100%;margin-top:16px;" onclick="closeModal();">Awesome!</button>
+                        </div>`;
+                } else {
+                    document.getElementById('modalBody').innerHTML = `
+                        <div class="wheel-result">
+                            <div class="emoji">${prize.emoji}</div>
+                            <h3>${prize.label}</h3>
+                            <p>Better luck next time! Come back tomorrow for another spin.</p>
+                            <button class="btn-pill btn-primary-pill" style="width:100%;margin-top:16px;" onclick="closeModal();">Close</button>
+                        </div>`;
+                }
+                if (typeof renderCurrentView === 'function') renderCurrentView();
+            }
+
+            function openWheelModal() {
+                document.getElementById('modalTitle').textContent = '🎰 Lucky Spin';
+                document.getElementById('modalBody').innerHTML = `
+                    <div class="wheel-wrap">
+                        <div class="wheel-stage">
+                            <div class="wheel-pointer"></div>
+                            <canvas id="wheelCanvas" width="560" height="560"></canvas>
+                            <div class="wheel-center">N</div>
+                        </div>
+                        <button class="wheel-btn" id="wheelSpinBtn" onclick="spinWheel()">SPIN</button>
+                        <div class="wheel-note">🎁 Big prizes: iPhone 16 Pro · MacBook Pro · 1,000 USDT · Free Trading Signals. One spin per day.</div>
+                    </div>`;
+                openModal();
+                const canvas = document.getElementById('wheelCanvas');
+                if (canvas) { canvas.style.transform = `rotate(${wheelRotation}rad)`; drawWheel(canvas); }
+                if (!canSpinWheel()) {
+                    const btn = document.getElementById('wheelSpinBtn');
+                    if (btn) { btn.disabled = true; btn.textContent = 'Come back tomorrow'; }
+                }
+            }
+            window.spinWheel = spinWheel;
+
+            window.openInfoModal = function (titleText, messageText) {
+                document.getElementById('modalTitle').textContent = titleText;
+                document.getElementById('modalBody').innerHTML = `<p style="font-size:12.5px;color:var(--text-secondary);white-space:pre-line;line-height:1.55;">${messageText}</p><button class="btn-pill btn-primary-pill" style="width:100%;margin-top:14px;" onclick="closeModal()">OK</button>`;
+                openModal();
+            };
+            window.resetDemoState = function () { try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} state = createDefaultState(); saveState(); closeProfileDrawer(); applyI18n(); renderCurrentView(); showToast('Simulation state reset'); };
+            window.openModal = function openModal() { document.getElementById('genericModalBackdrop')?.classList.add('open'); };
+            window.closeModal = function () { tvChartState.active = false; tvChartState.isFullscreen = false; document.getElementById('genericModalBackdrop')?.classList.remove('open', 'is-fullscreen'); document.getElementById('genericModalCard')?.classList.remove('is-fullscreen'); };
+            function openProfileDrawer() { document.getElementById('profileBackdrop').classList.add('open'); document.getElementById('profileDrawer').classList.add('open'); }
+            function closeProfileDrawer() { document.getElementById('profileBackdrop').classList.remove('open'); document.getElementById('profileDrawer').classList.remove('open'); }
+
+            function renderCurrentView() {
+                if (state.activeView === 'home') renderHome();
+                else if (state.activeView === 'markets') renderMarkets();
+                else if (state.activeView === 'futures') renderFutures();
+                else if (state.activeView === 'assets') renderAssets();
+                else if (state.activeView === 'copy' && typeof window.ntLoadAnalysts === 'function') window.ntLoadAnalysts();
+            }
+
+            function bindEvents() {
+                document.getElementById('openProfileBtn').addEventListener('click', openProfileDrawer);
+                document.getElementById('closeProfileBtn').addEventListener('click', closeProfileDrawer);
+                document.getElementById('profileBackdrop').addEventListener('click', closeProfileDrawer);
+                document.getElementById('langToggleBtn').addEventListener('click', () => {
+                    document.getElementById('modalTitle').textContent = 'Language';
+                    document.getElementById('modalBody').innerHTML = LANGUAGES.map(l => `<button class="lang-option-btn ${state.lang === l.code ? 'active' : ''}" onclick="selectLanguageCode('${l.code}')"><span>${l.native}</span><span>${l.badge}</span></button>`).join('');
+                    openModal();
+                });
+                document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+                document.getElementById('genericModalBackdrop').addEventListener('click', e => { if (e.target.id === 'genericModalBackdrop') closeModal(); });
+                document.getElementById('homeEyeBtn').addEventListener('click', () => { state.hideBalances = !state.hideBalances; saveState(); renderHome(); });
+                document.getElementById('homeDepositBtn').addEventListener('click', openDepositModal);
+                document.getElementById('promoWelfareCard').addEventListener('click', () => { state.balances.USDT += 1000; saveState(); showToast('Claimed +1,000 USDT Bonus!'); renderCurrentView(); });
+                document.querySelectorAll('#homeFilterTabs .filter-tab-btn').forEach(btn => btn.addEventListener('click', () => { state.homeFilter = btn.dataset.filter; saveState(); renderHome(); }));
+                document.querySelectorAll('#mktCatStrip .mkt-cat-btn').forEach(btn => btn.addEventListener('click', () => { state.mktCategory = btn.dataset.cat; saveState(); renderMarkets(); }));
+                document.querySelectorAll('#mktSubPills .subpill-btn').forEach(btn => btn.addEventListener('click', () => { state.mktGroup = btn.dataset.group; saveState(); renderMarkets(); }));
+                document.getElementById('mktChartPreviewBtn').addEventListener('click', () => openCandlestickModal(state.futPair));
+                document.getElementById('futChartBtn').addEventListener('click', () => openCandlestickModal(state.futPair));
+                document.getElementById('futMarginModeSelect').addEventListener('change', e => { state.futMarginMode = e.target.value; saveState(); });
+                document.getElementById('futLeverageSelect').addEventListener('change', e => { state.futLeverage = Number(e.target.value); saveState(); renderFutures(); });
+                document.getElementById('futOrderTypeSelect').addEventListener('change', e => { state.futOrderType = e.target.value; renderFutures(); });
+                document.getElementById('futUnitBtcBtn').addEventListener('click', () => { state.futUnit = 'BTC'; renderFutures(); });
+                document.getElementById('futUnitUsdtBtn').addEventListener('click', () => { state.futUnit = 'USDT'; renderFutures(); });
+                document.getElementById('futSizeInput').addEventListener('input', updateFuturesMarginEstimate);
+                document.getElementById('futSlider').addEventListener('input', e => applyFuturesSlider(Number(e.target.value)));
+                document.querySelectorAll('#view-futures .slider-ticks span').forEach(sp => sp.addEventListener('click', () => applyFuturesSlider(Number(sp.dataset.fpct))));
+                document.getElementById('futTpSlToggle').addEventListener('change', e => { document.getElementById('futTpSlFields').style.display = e.target.checked ? 'block' : 'none'; });
+                document.getElementById('futOpenLongBtn').addEventListener('click', () => openFuturesPosition('long'));
+                document.getElementById('futOpenShortBtn').addEventListener('click', () => openFuturesPosition('short'));
+                document.querySelectorAll('#view-futures .sub-tab-btn').forEach(btn => btn.addEventListener('click', () => { state.futBottomTab = btn.dataset.futtab; renderFuturesBottom(); }));
+                document.getElementById('assetsEyeBtn').addEventListener('click', () => { state.hideBalances = !state.hideBalances; saveState(); renderAssets(); });
+                document.getElementById('demoModeToggleBtn').addEventListener('click', () => { state.demoTrading = !state.demoTrading; saveState(); renderAssets(); });
+                document.getElementById('assetDepositCircleBtn').addEventListener('click', openDepositModal);
+                document.getElementById('assetWithdrawCircleBtn').addEventListener('click', openWithdrawModal);
+                document.getElementById('assetTransferCircleBtn').addEventListener('click', openTransferModal);
+            }
+            window.selectLanguageCode = function (code) { state.lang = code; saveState(); applyI18n(); renderCurrentView(); closeModal(); };
+
+            function startMarketTickLoop() {
+                setInterval(() => {
+                    state.markets.forEach(m => {
+                        const pctDelta = (Math.random() - 0.492) * 0.003;
+                        m.price = Math.max(0.0001, m.price * (1 + pctDelta));
+                        m.change = Number((m.change + pctDelta * 50).toFixed(2));
+                    });
+                    evaluateFuturesOrdersAndStops();
+                    renderCurrentView();
+                }, 1600);
+            }
+            const savedTheme = localStorage.getItem('nt_theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+                const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', cur);
+                localStorage.setItem('nt_theme', cur);
+                showToast(`Theme switched to ${cur.toUpperCase()} mode`);
+            });
+
+            applyI18n();
+            bindEvents();
+            switchView(state.activeView || 'home');
+            startMarketTickLoop();
+        })();
+    </script>
+
+    <script>
+    (function () {
+        'use strict';
+        const cfg = window.NT_CONFIG || {};
+        const hasSbConfig = Boolean(window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && !String(cfg.SUPABASE_URL).includes('YOUR_PROJECT') && !String(cfg.SUPABASE_ANON_KEY).includes('YOUR_ANON_KEY'));
+        const sb = hasSbConfig ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+        window.NT_SB = sb;
+
+        window.downloadFor = function downloadFor(kind) { const c = window.NT_CONFIG || {}; const map = { any:c.DESKTOP_URL || c.APK_URL || c.IOS_URL || '', apk:c.APK_URL || '', ios:c.IOS_URL || '', desktop:c.DESKTOP_URL || '' }; const url = map[kind] || map.any; if (url) { window.open(url, '_blank', 'noopener'); return; } window.showToast('Download URL not configured — set APK_URL / IOS_URL / DESKTOP_URL in supabase-config.js', true); };
+
+        const CT_PROFIT_RATE = 0.015, CT_COMMISSION_RATE = 0.25, CT_CYCLE_MS = 60 * 1000;
+        const WD_FEE_RATE = 0.20, WD_PROC_RATE = 0.02, WD_NETWORK_FLAT = 5, WD_MIN = 100;
+        const LOCK_TIER1_PCT = 0.40, LOCK_TIER2_PCT = 0.70, LOCK_TIER1_DAYS = 45, LOCK_TIER2_DAYS = 90;
+
+        let ntUser = null, ntProfile = null, ntProfileChannel = null, ntDepositChannel = null;
+        let ntCachedDepositAddr = '', ntKycFiles = { front:null, selfie:null }, ntNewsCache = [], ntSupTickets = [], ntCurrentTicket = null, ntCopyTimers = {}, ntSignalsCache = [];
+
+        const FALLBACK_NEWS = [
+            { title:'US markets close higher as tech stocks rally on AI optimism', body:'Major indices extended gains led by semiconductor and software shares.', ts:Date.now() },
+            { title:'Federal Reserve signals rate path depends on incoming inflation data', body:'Policymakers reiterated a data-dependent approach ahead of the next FOMC meeting.', ts:Date.now() - 3600000 }
+        ];
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]); }
+        function timeAgo(d) { const s = Math.floor((Date.now() - d.getTime()) / 1000); if (s < 60) return s + 's ago'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; return Math.floor(s / 86400) + 'd ago'; }
+
+        function syncProfileLabels() {
+            window.__ntLastProfile = ntProfile;
+            const emEl = document.getElementById('ntProfileEmailLabel'); const uidEl = document.getElementById('ntProfileUidLabel');
+            if (ntProfile) { if (emEl) emEl.textContent = ntProfile.email || ntUser?.email || 'Account'; if (uidEl) uidEl.textContent = 'UID: ' + (ntProfile.uid || (ntProfile.id || '').slice(0, 8)) + ' · KYC: ' + (ntProfile.kyc_status || 'none').toUpperCase(); }
+            else if (ntUser) { if (emEl) emEl.textContent = ntUser.email; if (uidEl) uidEl.textContent = 'UID: ' + String(ntUser.id).slice(0, 8); }
+            if (ntProfile && typeof ntProfile.balance === 'number') {
+                const balEl = document.getElementById('homeBalanceMain'); const approxEl = document.getElementById('homeBalanceApprox');
+                if (balEl) balEl.textContent = Number(ntProfile.balance).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+                if (approxEl) approxEl.textContent = '≈$' + Number(ntProfile.balance).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+            }
+        }
+        async function loadProfile(userId) { if (!sb || !userId) return null; try { const { data, error } = await sb.from('profiles').select('*').eq('id', userId).single(); if (error) return null; return data; } catch (e) { return null; } }
+        function subscribeUserProfile() { if (!sb || !ntUser) return; if (ntProfileChannel) { try { sb.removeChannel(ntProfileChannel); } catch (e) {} ntProfileChannel = null; } ntProfileChannel = sb.channel('nt-profile-sync-' + ntUser.id).on('postgres_changes', { event:'UPDATE', schema:'public', table:'profiles', filter:'id=eq.' + ntUser.id }, (payload) => { if (!payload.new) return; const prevKyc = ntProfile?.kyc_status; ntProfile = { ...(ntProfile || {}), ...payload.new }; syncProfileLabels(); if (prevKyc !== 'verified' && payload.new.kyc_status === 'verified') window.showToast('✅ Your identity has been verified'); else if (prevKyc !== 'rejected' && payload.new.kyc_status === 'rejected') window.showToast('❌ Your verification was rejected', true); }).subscribe(); }
+
+        function injectAuthExtras() {
+            const card = document.querySelector('#ntAuthOverlay .nt-card'); if (!card || document.getElementById('ntForgotForm')) return;
+            const loginForm = document.getElementById('ntLoginForm');
+            if (loginForm) { const linkWrap = document.createElement('div'); linkWrap.style.cssText = 'text-align:right;margin:6px 0 4px;'; linkWrap.innerHTML = `<a href="javascript:void(0)" onclick="ntOpenForgotView()" style="font-size:11.5px;color:var(--green-primary);font-weight:700;">Forgot password?</a>`; loginForm.insertBefore(linkWrap, loginForm.querySelector('button')); }
+            const signupForm = document.getElementById('ntSignupForm');
+            if (signupForm) { const hint = document.createElement('div'); hint.id = 'ntFounderHint'; hint.style.cssText = 'font-size:11px;color:var(--text-secondary);margin:-4px 0 10px;line-height:1.45;'; hint.textContent = 'Checking signup slots...'; const inviteInput = document.getElementById('ntSignupInviteCode'); if (inviteInput && inviteInput.parentNode) inviteInput.parentNode.appendChild(hint); }
+            const extras = document.createElement('div');
+            extras.innerHTML = `<div id="ntVerifyView" style="display:none;text-align:center;"><div style="font-size:38px;margin-bottom:8px;">✉️</div><h3 style="font-size:17px;font-weight:800;margin-bottom:6px;">Check your email</h3><p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">We sent a verification link to:<br><strong id="ntVerifyEmailText" style="color:var(--text-primary);"></strong></p><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="ntResendVerification()">Resend Verification Email</button><button class="btn-pill btn-secondary-pill" style="width:100%;margin-top:8px;" onclick="ntSwitchAuthTab('login')">Back to Log In</button></div><div id="ntForgotForm" style="display:none;"><div class="nt-field"><label>Account Email</label><input type="email" id="ntForgotEmail" class="nt-input" placeholder="you@example.com" /></div><div class="nt-err" id="ntForgotErr"></div><button class="btn-pill btn-primary-pill" style="width:100%;margin-top:6px;" onclick="ntDoForgotPassword()">Send Reset Link</button><button class="btn-pill btn-secondary-pill" style="width:100%;margin-top:8px;" onclick="ntSwitchAuthTab('login')">Back to Log In</button></div><div id="ntResetForm" style="display:none;"><div class="nt-field"><label>New Password (8+ chars)</label><input type="password" id="ntResetPw" class="nt-input" placeholder="New password" /></div><div class="nt-field"><label>Confirm New Password</label><input type="password" id="ntResetPw2" class="nt-input" placeholder="Confirm password" /></div><div class="nt-err" id="ntResetErr"></div><button class="btn-pill btn-primary-pill" style="width:100%;margin-top:6px;" onclick="ntDoResetPassword()">Update Password</button></div>`;
+            card.insertBefore(extras, card.lastElementChild);
+        }
+        function hideAllAuthViews() { ['ntLoginForm','ntSignupForm','ntVerifyView','ntForgotForm','ntResetForm'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; }); }
+        window.ntSwitchAuthTab = function (tab) { injectAuthExtras(); hideAllAuthViews(); const isLogin = tab === 'login'; document.getElementById('ntTabLogin')?.classList.toggle('active', isLogin); document.getElementById('ntTabSignup')?.classList.toggle('active', !isLogin); const target = document.getElementById(isLogin ? 'ntLoginForm' : 'ntSignupForm'); if (target) target.style.display = 'block'; ['ntLoginErr','ntSignupErr','ntForgotErr','ntResetErr'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; }); if (!isLogin) window.ntRefreshFounderSlot(); };
+        window.ntOpenAuthOverlay = function (tab) { injectAuthExtras(); document.getElementById('ntAuthOverlay')?.classList.add('open'); window.ntSwitchAuthTab(tab || 'login'); };
+        window.ntOpenForgotView = function () { injectAuthExtras(); hideAllAuthViews(); document.getElementById('ntForgotForm').style.display = 'block'; };
+        window.ntOpenResetView = function () { injectAuthExtras(); document.getElementById('ntAuthOverlay')?.classList.add('open'); hideAllAuthViews(); document.getElementById('ntResetForm').style.display = 'block'; };
+
+        window.ntRefreshFounderSlot = async function () { const hintEl = document.getElementById('ntFounderHint'); const inputEl = document.getElementById('ntSignupInviteCode'); if (!hintEl) return; if (!sb) { hintEl.textContent = 'Local Demo Mode: invitation code optional.'; return; } try { const { data, error } = await sb.rpc('nt_profile_count'); if (error) throw error; const count = Number(data || 0); const left = Math.max(0, 5 - count); if (left > 0) { hintEl.innerHTML = `<b style="color:var(--green-primary);">Founder signup open</b> — ${left} slot${left === 1 ? '' : 's'} left without an invite code.`; if (inputEl) inputEl.placeholder = 'Optional for founders'; } else { hintEl.textContent = 'An invitation code is required to join NexTrade.'; if (inputEl) inputEl.placeholder = 'Required invitation code'; } } catch (e) { hintEl.textContent = 'Enter a valid invitation code to register.'; } };
+
+        window.ntSignIn = async function () {
+            const email = document.getElementById('ntLoginEmail').value.trim().toLowerCase(); const password = document.getElementById('ntLoginPassword').value;
+            const err = document.getElementById('ntLoginErr'); err.style.display = 'none';
+            if (!email || !password) { err.textContent = 'Enter email and password.'; err.style.display = 'block'; return; }
+            if (!sb) { ntUser = { email, id:'demo-' + Date.now() }; ntProfile = { id:ntUser.id, email, uid:'DEMO', kyc_status:'none', balance:99999 }; syncProfileLabels(); document.getElementById('ntAuthOverlay').classList.remove('open'); window.showToast('Signed in (Local Demo Mode)'); return; }
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) { err.textContent = error.message; err.style.display = 'block'; return; }
+            ntUser = data.user; ntProfile = await loadProfile(ntUser.id); syncProfileLabels(); subscribeUserProfile();
+            document.getElementById('ntAuthOverlay').classList.remove('open'); window.showToast('Signed in successfully!');
+            if (typeof window.ntLoadAnalysts === 'function') window.ntLoadAnalysts();
+        };
+        window.ntSignUp = async function () {
+            const email = document.getElementById('ntSignupEmail').value.trim().toLowerCase(); const password = document.getElementById('ntSignupPassword').value; const investorPw = document.getElementById('ntSignupInvestorPw').value.trim(); const inviteCode = (document.getElementById('ntSignupInviteCode').value || '').trim().toUpperCase();
+            const err = document.getElementById('ntSignupErr'); err.style.display = 'none';
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'Enter a valid email.'; err.style.display = 'block'; return; }
+            if (password.length < 8) { err.textContent = 'Password must be at least 8 characters.'; err.style.display = 'block'; return; }
+            if (!/^\d{6}$/.test(investorPw)) { err.textContent = 'Investor password must be exactly 6 digits.'; err.style.display = 'block'; return; }
+            if (!sb) { ntUser = { email, id:'demo-' + Date.now() }; ntProfile = { id:ntUser.id, email, uid:'DEMO', kyc_status:'none', balance:99999 }; syncProfileLabels(); document.getElementById('ntAuthOverlay').classList.remove('open'); window.showToast('Account created (Local Demo Mode)!'); return; }
+            let count = 0; try { const { data, error } = await sb.rpc('nt_profile_count'); if (error) throw error; count = Number(data || 0); } catch (e) { err.textContent = 'Could not verify signup slots — try again.'; err.style.display = 'block'; return; }
+            let inviter = null;
+            if (count >= 5) { if (!inviteCode) { err.textContent = 'Invitation code required.'; err.style.display = 'block'; return; } const { data: inv, error: invErr } = await sb.from('profiles').select('id, username, referral_code').eq('referral_code', inviteCode).maybeSingle(); if (invErr || !inv) { err.textContent = 'Invalid invitation code.'; err.style.display = 'block'; return; } inviter = inv; }
+            const { data: authData, error: authErr } = await sb.auth.signUp({ email, password, options:{ emailRedirectTo:window.location.origin + window.location.pathname, data:{ ref_id:inviter ? inviter.id : null, ref_code:inviter ? inviteCode : null, investor_pw:investorPw } } });
+            if (authErr || !authData.user) { err.textContent = authErr ? authErr.message : 'Signup failed.'; err.style.display = 'block'; return; }
+            injectAuthExtras(); hideAllAuthViews();
+            document.getElementById('ntVerifyEmailText').textContent = email; document.getElementById('ntVerifyView').style.display = 'block';
+        };
+        window.ntResendVerification = async function () { const email = document.getElementById('ntVerifyEmailText')?.textContent?.trim(); if (!email || !sb) return; const { error } = await sb.auth.resend({ type:'signup', email, options:{ emailRedirectTo:window.location.origin + window.location.pathname } }); window.showToast(error ? error.message : '✓ Verification email resent!', !!error); };
+        window.ntDoForgotPassword = async function () { const email = document.getElementById('ntForgotEmail').value.trim().toLowerCase(); const err = document.getElementById('ntForgotErr'); err.style.display = 'none'; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'Enter a valid email.'; err.style.display = 'block'; return; } if (!sb) { window.showToast('Password reset requires Supabase connection.', true); return; } const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo:window.location.origin + window.location.pathname }); if (error) { err.textContent = error.message; err.style.display = 'block'; return; } window.showToast('✓ Reset link sent — check your email'); setTimeout(() => window.ntSwitchAuthTab('login'), 1200); };
+        window.ntDoResetPassword = async function () { const pw = document.getElementById('ntResetPw').value; const pw2 = document.getElementById('ntResetPw2').value; const err = document.getElementById('ntResetErr'); err.style.display = 'none'; if (pw.length < 8) { err.textContent = 'Min 8 characters.'; err.style.display = 'block'; return; } if (pw !== pw2) { err.textContent = 'Passwords do not match.'; err.style.display = 'block'; return; } if (!sb) return; const { data, error } = await sb.auth.updateUser({ password:pw }); if (error) { err.textContent = error.message; err.style.display = 'block'; return; } window.showToast('✓ Password updated successfully!'); if (data?.user) { ntUser = data.user; ntProfile = await loadProfile(ntUser.id); syncProfileLabels(); subscribeUserProfile(); } document.getElementById('ntAuthOverlay').classList.remove('open'); };
+
+        window.ntHandleKycPreview = function (input, kind) { const file = input.files && input.files[0]; if (!file) return; if (file.size > 5 * 1024 * 1024) { window.showToast('File too large — max 5 MB', true); input.value = ''; return; } ntKycFiles[kind] = file; const reader = new FileReader(); reader.onload = e => { const img = document.getElementById(kind === 'front' ? 'ntKycFrontPrev' : 'ntKycSelfiePrev'); if (img) { img.src = e.target.result; img.style.display = 'block'; } }; reader.readAsDataURL(file); };
+        window.ntOpenKycModal = function () {
+            ntKycFiles = { front:null, selfie:null };
+            document.getElementById('modalTitle').textContent = 'Identity Verification (KYC)';
+            document.getElementById('modalBody').innerHTML = `<div class="nt-field"><label>Full Name</label><input id="kycName" class="nt-input" placeholder="Legal name" /></div><div class="nt-field"><label>Country</label><input id="kycCountry" class="nt-input" placeholder="e.g. Kenya" /></div><div class="nt-field"><label>Document Type</label><select id="kycIdType" class="nt-input"><option value="passport">Passport</option><option value="national_id">National ID</option><option value="drivers_license">Driver's License</option></select></div><div class="nt-field"><label>ID Number</label><input id="kycIdNum" class="nt-input" placeholder="Passport / National ID" /></div><div class="nt-field"><label>Front of ID (max 5 MB)</label><input type="file" accept="image/*" class="nt-input" style="padding:8px;" onchange="ntHandleKycPreview(this,'front')" /><img id="ntKycFrontPrev" style="display:none;width:100%;max-height:140px;object-fit:contain;margin-top:6px;border-radius:8px;border:1px solid var(--border-light);" /></div><div class="nt-field"><label>Selfie Holding ID (max 5 MB)</label><input type="file" accept="image/*" capture="user" class="nt-input" style="padding:8px;" onchange="ntHandleKycPreview(this,'selfie')" /><img id="ntKycSelfiePrev" style="display:none;width:100%;max-height:140px;object-fit:contain;margin-top:6px;border-radius:8px;border:1px solid var(--border-light);" /></div><button class="btn-pill btn-primary-pill" id="ntKycSubmitBtn" style="width:100%;" onclick="ntSubmitKyc()">Submit KYC</button>`;
+            window.openModal();
+        };
+        window.ntSubmitKyc = async function () {
+            const name = document.getElementById('kycName')?.value.trim(); const country = document.getElementById('kycCountry')?.value.trim(); const idType = document.getElementById('kycIdType')?.value || 'national_id'; const idNum = document.getElementById('kycIdNum')?.value.trim();
+            if (!name || !country || !idNum) return window.showToast('Please fill all KYC fields.', true);
+            if (!sb || !ntUser || String(ntUser.id).startsWith('demo-')) { window.showToast('KYC submitted for review (Demo Mode).'); window.closeModal(); return; }
+            if (!ntKycFiles.front || !ntKycFiles.selfie) return window.showToast('Upload both front ID and selfie images.', true);
+            const btn = document.getElementById('ntKycSubmitBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
+            try {
+                const frontExt = (ntKycFiles.front.name.split('.').pop() || 'jpg').toLowerCase();
+                const frontPath = ntUser.id + '/front_' + Date.now() + '.' + frontExt;
+                const up1 = await sb.storage.from('kyc-documents').upload(frontPath, ntKycFiles.front, { cacheControl:'3600', upsert:true }); if (up1.error) throw up1.error;
+                const frontUrl = sb.storage.from('kyc-documents').getPublicUrl(frontPath).data.publicUrl;
+                const selfieExt = (ntKycFiles.selfie.name.split('.').pop() || 'jpg').toLowerCase();
+                const selfiePath = ntUser.id + '/selfie_' + Date.now() + '.' + selfieExt;
+                const up2 = await sb.storage.from('kyc-documents').upload(selfiePath, ntKycFiles.selfie, { cacheControl:'3600', upsert:true }); if (up2.error) throw up2.error;
+                const selfieUrl = sb.storage.from('kyc-documents').getPublicUrl(selfiePath).data.publicUrl;
+                const kycData = { fullName:name, country, idType, idNumber:idNum, frontUrl, selfieUrl, submittedAt:Date.now() };
+                const { error } = await sb.from('profiles').update({ kyc_status:'pending', kyc_data:kycData }).eq('id', ntUser.id); if (error) throw error;
+                ntProfile = { ...(ntProfile || {}), kyc_status:'pending', kyc_data:kycData }; syncProfileLabels();
+                window.showToast('✓ KYC submitted for review'); window.closeModal();
+            } catch (e) { window.showToast('KYC error: ' + e.message, true); }
+            finally { if (btn) { btn.disabled = false; btn.textContent = 'Submit KYC'; } }
+        };
+
+        window.ntResolveDepositAddress = async function () {
+            if (!sb) return state.depositAddressManual || ntCachedDepositAddr || 'Connect Supabase to view deposit address';
+            try { const { data } = await sb.from('config').select('value').eq('key', 'manual_deposit_address').maybeSingle(); if (data && data.value) { ntCachedDepositAddr = data.value; return data.value; } } catch (e) {}
+            if (ntUser) { try { const { data } = await sb.from('profiles').select('derived_eth_address').eq('id', ntUser.id).single(); if (data && data.derived_eth_address) { ntCachedDepositAddr = data.derived_eth_address; return data.derived_eth_address; } } catch (e) {} }
+            return '';
+        };
+        if (sb) { try { ntDepositChannel = sb.channel('nt-config-deposit-override').on('postgres_changes', { event:'*', schema:'public', table:'config', filter:'key=eq.manual_deposit_address' }, () => window.ntResolveDepositAddress()).subscribe(); } catch (e) {} }
+
+        window.ntComputeWithdrawalBreakdown = function (amount) { const v = Number(amount || 0); const wdFee = v * WD_FEE_RATE, procFee = v * WD_PROC_RATE; const net = Math.max(0, v - wdFee - procFee - WD_NETWORK_FLAT); return { request:v, wdFee, procFee, networkFee:WD_NETWORK_FLAT, net }; };
+        window.ntComputeLockupInfo = function (profile, pendingWd = 0, activeCopies = 0) { const balance = Number(profile?.balance || 0), invested = Number(profile?.total_invested || 0), profit = Number(profile?.total_profit || 0), withdrawn = Number(profile?.total_withdrawn || 0); const firstAt = profile?.first_invested_at ? new Date(profile.first_invested_at) : null; if (!firstAt) return { withdrawable:Math.max(0, balance - pendingWd - activeCopies), tierLabel:'100% unlocked', daysLeft:0 }; const daysSince = (Date.now() - firstAt.getTime()) / (1000 * 60 * 60 * 24); let pct = 1, tierLabel = '100% unlocked', daysLeft = 0; if (daysSince < LOCK_TIER1_DAYS) { pct = LOCK_TIER1_PCT; daysLeft = Math.ceil(LOCK_TIER1_DAYS - daysSince); tierLabel = `Tier 1 (40% principal · ${daysLeft}d left)`; } else if (daysSince < LOCK_TIER2_DAYS) { pct = LOCK_TIER2_PCT; daysLeft = Math.ceil(LOCK_TIER2_DAYS - daysSince); tierLabel = `Tier 2 (70% principal · ${daysLeft}d left)`; } const pool = (invested * pct) + profit - withdrawn; return { withdrawable:Math.max(0, Math.min(balance, pool - pendingWd - activeCopies)), tierLabel, daysLeft }; };
+        window.ntRequestWithdrawalRpc = async function (amount, address) { if (!amount || amount < WD_MIN) return window.showToast('Minimum withdrawal: ' + WD_MIN + ' USDT', true); if (!/^0x[a-fA-F0-9]{40}$/.test(address)) return window.showToast('Invalid ERC20 address', true); if (!sb || !ntUser) return window.showToast('Sign in with Supabase to submit withdrawals.', true); const { error } = await sb.rpc('request_withdrawal', { p_amount:amount, p_address:address }); if (error) return window.showToast(error.message || 'Withdrawal failed', true); window.showToast('✓ Withdrawal submitted — awaiting approval'); window.closeModal(); };
+        async function ntFetchPendingAndActiveLocks() { let pendingWd = 0, activeCopies = 0; if (!sb || !ntUser || String(ntUser.id).startsWith('demo-')) return { pendingWd, activeCopies }; try { const [wdRes, cpRes] = await Promise.all([ sb.from('withdrawals').select('amount').eq('user_id', ntUser.id).eq('status', 'pending'), sb.from('participants').select('invested,amount_usdt').eq('user_id', ntUser.id).eq('status', 'open') ]); pendingWd = (wdRes.data || []).reduce((s, r) => s + Number(r.amount || 0), 0); activeCopies = (cpRes.data || []).reduce((s, r) => s + Number(r.invested ?? r.amount_usdt ?? 0), 0); } catch (e) {} return { pendingWd, activeCopies }; }
+        window.ntUpdateWithdrawBreakdownUI = function () { const amtInput = document.getElementById('ntWdAmount'), outEl = document.getElementById('ntWdBreakdown'); if (!amtInput || !outEl) return; const b = window.ntComputeWithdrawalBreakdown(amtInput.value); outEl.innerHTML = `<div class="order-kv-row"><span>Requested</span><strong>${b.request.toFixed(2)} USDT</strong></div><div class="order-kv-row"><span>Withdrawal Fee (20%)</span><strong class="neg">-${b.wdFee.toFixed(2)} USDT</strong></div><div class="order-kv-row"><span>Processing Fee (2%)</span><strong class="neg">-${b.procFee.toFixed(2)} USDT</strong></div><div class="order-kv-row"><span>Network Fee</span><strong class="neg">-${b.networkFee.toFixed(2)} USDT</strong></div><div class="order-kv-row" style="border-top:1px solid var(--border-subtle);padding-top:6px;margin-top:4px;"><span>Estimated Payout</span><strong class="pos">${b.net.toFixed(2)} USDT</strong></div>`; };
+        window.ntOpenWithdrawModal = async function (profileOverride) {
+            const prof = profileOverride || ntProfile || window.__ntLastProfile || null;
+            const { pendingWd, activeCopies } = await ntFetchPendingAndActiveLocks();
+            const lock = window.ntComputeLockupInfo(prof, pendingWd, activeCopies);
+            document.getElementById('modalTitle').textContent = 'Withdraw USDT (ERC20)';
+            document.getElementById('modalBody').innerHTML = `<div class="order-card-item" style="margin-bottom:10px;"><div class="order-card-top"><span style="font-size:12px;color:var(--text-secondary);">Lockup Tier</span><strong style="font-size:12px;color:var(--green-primary);">${esc(lock.tierLabel)}</strong></div><div class="order-kv-row"><span>Withdrawable Balance</span><strong>${Number(lock.withdrawable).toFixed(2)} USDT</strong></div><div class="order-kv-row"><span>Pending Withdrawals</span><strong>${pendingWd.toFixed(2)} USDT</strong></div><div class="order-kv-row"><span>Active Copy Lock</span><strong>${activeCopies.toFixed(2)} USDT</strong></div></div><div class="nt-field"><label>Destination ERC20 Address</label><input id="ntWdAddress" class="nt-input" placeholder="0x..." /></div><div class="nt-field"><label>Amount (USDT, min 100)</label><input id="ntWdAmount" type="number" min="100" step="0.01" class="nt-input" placeholder="100.00" oninput="ntUpdateWithdrawBreakdownUI()" /></div><div id="ntWdBreakdown" class="order-card-item" style="margin-bottom:12px;"></div><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="ntSubmitWithdrawModal()">Submit Withdrawal</button>`;
+            window.ntUpdateWithdrawBreakdownUI(); window.openModal();
+        };
+        window.ntSubmitWithdrawModal = async function () { const addr = (document.getElementById('ntWdAddress')?.value || '').trim(); const amt = Number(document.getElementById('ntWdAmount')?.value || 0); await window.ntRequestWithdrawalRpc(amt, addr); };
+        document.addEventListener('click', function (e) { const btn = e.target.closest('[data-nt-action="withdraw"], #ntWithdrawBtn, .nt-withdraw-btn'); if (!btn) return; e.preventDefault(); e.stopPropagation(); window.ntOpenWithdrawModal(); }, true);
+
+        /* ---------- COPY TRADING (code-gated + futures-style card) ---------- */
+        window.ntLoadAnalysts = async function () {
+            const box = document.getElementById('ntAnalystsList'); if (!box) return;
+            let rows = [];
+            if (sb) { try { const now = new Date().toISOString(); const { data } = await sb.from('signals').select('*').gt('expires_at', now).order('created_at', { ascending:false }).limit(30); if (data) rows = data; } catch (e) {} }
+            ntSignalsCache = rows;
+            if (!rows.length) { box.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:12.5px;">No active signals right now. Ask your analyst for a signal code.</div>`; return; }
+            box.innerHTML = rows.map(a => `<div class="nt-analyst-card"><div style="display:flex;align-items:center;gap:10px;"><div class="nt-analyst-avatar">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="">` : esc((a.trader_name || 'A')[0])}</div><div><div style="font-size:13.5px;font-weight:700;">${esc(a.trader_name || 'Analyst')}</div><div style="font-size:11px;color:var(--green-primary);font-weight:600;">${esc(a.role || '')}</div><div style="font-size:11px;color:var(--text-muted);">${esc(a.message || '')}</div><div style="font-size:10.5px;color:var(--text-muted);margin-top:4px;">${esc(a.sym || '')} · Suggested: $${Number(a.amount || 100).toFixed(0)}</div></div></div><button class="btn-pill btn-primary-pill" style="padding:0 14px;height:32px;font-size:12px;" onclick="ntOpenCopyCodeModal('${esc(a.id)}')">🔐 Copy</button></div>`).join('');
+        };
+        window.ntOpenCopyCodeModal = function (signalId) {
+            const sig = ntSignalsCache.find(x => x.id === signalId); if (!sig) return window.showToast('Signal not found', true);
+            document.getElementById('modalTitle').textContent = 'Enter Signal Code';
+            document.getElementById('modalBody').innerHTML = `<div style="text-align:center;margin-bottom:14px;"><div style="font-size:13px;color:var(--text-secondary);margin-bottom:4px;">Analyst</div><div style="font-size:15px;font-weight:800;">${esc(sig.trader_name || 'Analyst')}</div><div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(sig.sym || '')} · ${esc(sig.message || '')}</div></div><div class="nt-field"><label>4-Digit Signal Code</label><input id="ntCopyCodeInput" class="nt-input code-input" type="text" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" /><div class="nt-err" id="ntCopyCodeErr"></div></div><div style="font-size:11.5px;color:var(--text-secondary);line-height:1.5;background:var(--bg-muted);padding:10px 12px;border-radius:8px;margin-bottom:12px;">The code is shown in the signal message your analyst shared. Each code works <b>once</b> — after you use it, it's spent.</div><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="ntSubmitCopyCode('${esc(sig.id)}')">Confirm & Start Copy</button>`;
+            window.openModal(); setTimeout(() => document.getElementById('ntCopyCodeInput')?.focus(), 100);
+        };
+        window.ntSubmitCopyCode = async function (signalId) {
+            const sig = ntSignalsCache.find(x => x.id === signalId); if (!sig) return window.showToast('Signal not found', true);
+            const input = document.getElementById('ntCopyCodeInput'); const err = document.getElementById('ntCopyCodeErr'); const code = (input?.value || '').trim(); err.style.display = 'none';
+            if (!/^\d{4}$/.test(code)) { err.textContent = 'Enter the 4-digit code.'; err.style.display = 'block'; return; }
+            if (state.usedSignalCodes.includes(sig.id + ':' + code)) { err.textContent = 'You already used this code.'; err.style.display = 'block'; return; }
+            if (code !== String(sig.code || '')) { err.textContent = 'Invalid code. Ask your analyst for the correct 4-digit code.'; err.style.display = 'block'; return; }
+            if (sb && ntUser && !String(ntUser.id).startsWith('demo-')) {
+                try { const { data: row, error: rErr } = await sb.from('signals').select('id,used,used_by,expires_at').eq('id', sig.id).single(); if (rErr || !row) { err.textContent = 'Signal unavailable.'; err.style.display = 'block'; return; } if (row.used) { err.textContent = 'This code was already used by another user.'; err.style.display = 'block'; return; } if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) { err.textContent = 'Signal expired.'; err.style.display = 'block'; return; } const { error: uErr } = await sb.from('signals').update({ used:true, used_by:ntUser.id, used_at:new Date().toISOString() }).eq('id', sig.id).eq('used', false); if (uErr) { err.textContent = uErr.message; err.style.display = 'block'; return; } }
+                catch (e) { err.textContent = e.message || 'Verification failed.'; err.style.display = 'block'; return; }
+            }
+            state.usedSignalCodes.push(sig.id + ':' + code); saveState();
+            window.closeModal();
+            ntStartCopy(sig.id, sig.trader_name || 'Analyst', sig.sym || '', Number(sig.amount || 100), sig.side || 'long');
+        };
+
+        window.ntStartCopy = async function (id, name, sym, investAmount, side) {
+            const amt = Number(investAmount || 100);
+            const gross = amt * CT_PROFIT_RATE, comm = gross * CT_COMMISSION_RATE, net = gross - comm;
+            const box = document.getElementById('ntActiveCopiesBox');
+            const tradeId = 'CT-' + Date.now();
+            let secs = CT_CYCLE_MS / 1000;
+            let participantId = null;
+            const isLong = (side || 'long') === 'long';
+
+            if (sb && ntUser && !String(ntUser.id).startsWith('demo-')) {
+                try { const now = new Date(); const closesAt = new Date(now.getTime() + CT_CYCLE_MS); const { data, error } = await sb.from('participants').insert({ signal_id:id, user_id:ntUser.id, username:ntProfile?.username || ntUser.email, uid:ntProfile?.uid || '', trader_name:name, sym:sym || '', invested:amt, amount_usdt:amt, status:'open', opened_at:now.toISOString(), closes_at:closesAt.toISOString() }).select().single(); if (!error && data) participantId = data.id; } catch (e) {}
+            }
+
+            const entryPrice = Number(amt.toFixed(2));
+            const startPrice = entryPrice;
+            if (box) {
+                const row = document.createElement('div');
+                row.className = 'order-card-item';
+                row.id = tradeId;
+                row.innerHTML = `
+                    <div class="order-card-top">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span class="side-badge ${isLong ? 'buy' : 'sell'}">${isLong ? 'LONG' : 'SHORT'}</span>
+                            <strong style="font-size:12.5px;">${esc(sym || 'COPY')} Perpetual</strong>
+                            <span style="font-size:10.5px;background:var(--bg-muted);padding:1px 6px;border-radius:4px;font-weight:600;">Copy · ${esc(name)}</span>
+                        </div>
+                        <button class="cancel-link-btn" onclick="ntCloseCopyTrade('${tradeId}')">Close</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                        <div><div style="font-size:10.5px;color:var(--text-muted);">Unrealized PnL (USDT)</div><div class="tabular pos" id="${tradeId}-pnl" style="font-size:13px;font-weight:800;">+0.00</div></div>
+                        <div style="text-align:right;"><div style="font-size:10.5px;color:var(--text-muted);">ROI</div><div class="tabular pos" id="${tradeId}-roi" style="font-size:13px;font-weight:800;">+0.00%</div></div>
+                    </div>
+                    <div class="order-kv-row"><span>Entry Price</span><strong class="tabular">$${entryPrice.toFixed(2)}</strong></div>
+                    <div class="order-kv-row"><span>Mark Price</span><strong class="tabular" id="${tradeId}-mark">$${startPrice.toFixed(2)}</strong></div>
+                    <div class="order-kv-row"><span>Est. Liq. Price</span><strong class="tabular">$${(entryPrice * 0.85).toFixed(2)}</strong></div>
+                    <div class="order-kv-row"><span>TP / SL</span><strong class="tabular">-- / --</strong></div>
+                    <div class="order-kv-row"><span>Time Left</span><strong class="tabular" id="${tradeId}-t">${secs}s</strong></div>
+                    <div class="copy-progress"><div id="${tradeId}-bar" style="width:0%;"></div></div>`;
+                box.prepend(row);
+            }
+            window.showToast('Copy trade started — ' + name);
+
+            let pnlAccum = 0;
+            const pnlEl = document.getElementById(tradeId + '-pnl');
+            const roiEl = document.getElementById(tradeId + '-roi');
+            const markEl = document.getElementById(tradeId + '-mark');
+            const timeEl = document.getElementById(tradeId + '-t');
+            const barEl = document.getElementById(tradeId + '-bar');
+
+            ntCopyTimers[tradeId] = setInterval(async () => {
+                secs--;
+                if (timeEl) timeEl.textContent = Math.max(0, secs) + 's';
+                if (barEl) barEl.style.width = Math.min(100, ((CT_CYCLE_MS / 1000 - secs) / (CT_CYCLE_MS / 1000)) * 100) + '%';
+                // Simulated live PnL wiggle so the card feels alive
+                const drift = (Math.random() - 0.45) * 0.6;
+                pnlAccum += drift;
+                const pnl = Math.max(-amt * 0.5, Math.min(amt * 0.5, pnlAccum));
+                const roi = (pnl / amt) * 100;
+                if (pnlEl) { pnlEl.textContent = (pnl >= 0 ? '+' : '') + pnl.toFixed(2); pnlEl.className = 'tabular ' + (pnl >= 0 ? 'pos' : 'neg'); }
+                if (roiEl) { roiEl.textContent = (roi >= 0 ? '+' : '') + roi.toFixed(2) + '%'; roiEl.className = 'tabular ' + (roi >= 0 ? 'pos' : 'neg'); }
+                if (markEl) markEl.textContent = '$' + (startPrice + pnl).toFixed(2);
+
+                if (secs <= 0) {
+                    clearInterval(ntCopyTimers[tradeId]);
+                    let settledNet = net;
+                    if (sb && participantId) {
+                        try { const { data: res, error } = await sb.rpc('close_copy_trade', { p_participant_id: participantId }); if (!error && res?.net != null) settledNet = Number(res.net); } catch (e) {}
+                    }
+                    if (timeEl) timeEl.textContent = 'Settled';
+                    if (barEl) barEl.style.width = '100%';
+                    if (pnlEl) { pnlEl.textContent = '+' + settledNet.toFixed(2); pnlEl.className = 'tabular pos'; }
+                    if (roiEl) { roiEl.textContent = '+' + ((settledNet / amt) * 100).toFixed(2) + '%'; roiEl.className = 'tabular pos'; }
+                    window.showToast(`✓ ${name} closed — +$${settledNet.toFixed(2)}`);
+                }
+            }, 1000);
+        };
+
+        window.ntCloseCopyTrade = async function (tradeId) {
+            if (ntCopyTimers[tradeId]) { clearInterval(ntCopyTimers[tradeId]); delete ntCopyTimers[tradeId]; }
+            const row = document.getElementById(tradeId);
+            if (row) row.remove();
+            window.showToast('Copy trade closed');
+        };
+
+        /* ---------- News / Support (unchanged behaviour) ---------- */
+        async function ntFetchCoinDeskNews() { try { const r = await fetch('https://data-api.coindesk.com/news/v1/article/list?limit=20&lang=EN'); const data = await r.json(); const arr = (data && (data.Data || data.data || data.articles)) || []; if (Array.isArray(arr) && arr.length) ntNewsCache = arr.map(a => ({ title:a.TITLE || a.title || '', body:a.BODY || a.body || a.SUBTITLE || a.subtitle || '', ts:(a.PUBLISHED_ON || a.published_on || 0) * 1000 || Date.now() })).filter(x => x.title); else ntNewsCache = FALLBACK_NEWS; } catch (e) { ntNewsCache = FALLBACK_NEWS; } const hl = document.getElementById('ntNewsHeadline'); if (hl && ntNewsCache[0]) hl.textContent = ntNewsCache[0].title; }
+        window.ntOpenNewsModal = function () { const items = ntNewsCache.length ? ntNewsCache : FALLBACK_NEWS; document.getElementById('modalTitle').textContent = 'Financial News'; document.getElementById('modalBody').innerHTML = items.map(n => `<div style="padding:10px 0;border-bottom:1px solid var(--border-subtle);"><div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">${esc(n.title)}</div><div style="font-size:11.5px;color:var(--text-secondary);line-height:1.45;">${esc((n.body || '').slice(0, 200))}</div></div>`).join(''); window.openModal(); };
+        window.ntOpenSupportModal = async function () {
+            if (!sb || !ntUser || String(ntUser.id).startsWith('demo-')) { document.getElementById('modalTitle').textContent = '24/7 Support Ticket'; document.getElementById('modalBody').innerHTML = `<div class="nt-field"><label>Subject</label><input id="supSubj" class="nt-input" placeholder="Issue summary" /></div><div class="nt-field"><label>Message</label><textarea id="supMsg" class="nt-input" style="height:80px;padding:10px;"></textarea></div><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="ntCreateTicket()">Send Ticket</button>`; window.openModal(); return; }
+            document.getElementById('modalTitle').textContent = 'Customer Service';
+            document.getElementById('modalBody').innerHTML = `<button class="btn-pill btn-primary-pill" style="width:100%;margin-bottom:12px;" onclick="ntOpenNewTicketForm()">+ New Support Ticket</button><div id="ntSupList"><div style="text-align:center;color:var(--text-muted);padding:16px;font-size:12px;">Loading tickets...</div></div>`;
+            window.openModal();
+            try { const { data } = await sb.from('support_tickets').select('*').eq('user_id', ntUser.id).order('last_reply_at', { ascending:false }); ntSupTickets = data || []; const listEl = document.getElementById('ntSupList'); if (!listEl) return; if (!ntSupTickets.length) { listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:20px;font-size:12px;">No tickets yet.</div>'; return; } listEl.innerHTML = ntSupTickets.map(t => `<div class="order-card-item" style="cursor:pointer;" onclick="ntOpenThread('${esc(t.id)}')"><div class="order-card-top"><strong style="font-size:13px;">${esc(t.subject)}</strong><span style="font-size:11px;color:var(--text-muted);">${t.last_reply_at ? timeAgo(new Date(t.last_reply_at)) : ''}</span></div><div class="order-kv-row"><span>Status: <strong>${esc(String(t.status || 'open').toUpperCase())}</strong></span>${t.unread_for_user ? '<span style="color:var(--red-primary);font-weight:800;">● Unread</span>' : ''}</div></div>`).join(''); } catch (e) { const listEl = document.getElementById('ntSupList'); if (listEl) listEl.innerHTML = `<div style="color:var(--red-primary);font-size:12px;">${esc(e.message)}</div>`; }
+        };
+        window.ntOpenNewTicketForm = function () { document.getElementById('modalTitle').textContent = 'New Support Ticket'; document.getElementById('modalBody').innerHTML = `<div class="nt-field"><label>Subject</label><input id="supSubj" class="nt-input" placeholder="e.g. Deposit not credited" /></div><div class="nt-field"><label>Message</label><textarea id="supMsg" class="nt-input" style="height:90px;padding:10px;"></textarea></div><button class="btn-pill btn-primary-pill" style="width:100%;" onclick="ntCreateTicket()">Send Message</button>`; };
+        window.ntCreateTicket = async function () { const subject = document.getElementById('supSubj')?.value.trim(); const body = document.getElementById('supMsg')?.value.trim(); if (!subject || !body) return window.showToast('Enter both subject and message.', true); if (!sb || !ntUser || String(ntUser.id).startsWith('demo-')) { window.showToast('Support ticket submitted (Demo Mode)!'); window.closeModal(); return; } const { data, error } = await sb.from('support_tickets').insert({ user_id:ntUser.id, username:ntProfile?.username || ntUser.email, uid:ntProfile?.uid || '', subject, status:'open', priority:'normal', unread_for_admin:true, unread_for_user:false }).select().single(); if (error) return window.showToast(error.message, true); await sb.from('support_messages').insert({ ticket_id:data.id, sender_type:'user', sender_name:ntProfile?.username || ntUser.email, body }); window.showToast('✓ Ticket created'); window.ntOpenSupportModal(); };
+        window.ntOpenThread = async function (ticketId) { const t = ntSupTickets.find(x => x.id === ticketId); if (!t) return; ntCurrentTicket = t; document.getElementById('modalTitle').textContent = t.subject; document.getElementById('modalBody').innerHTML = `<div id="ntSupThread" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">Loading...</div><div style="display:flex;gap:8px;"><input id="ntSupReply" class="nt-input" placeholder="Type a message..." /><button class="btn-pill btn-primary-pill" style="padding:0 16px;" onclick="ntSendReply()">Send</button></div>`; await ntLoadThreadMessages(ticketId); try { await sb.from('support_tickets').update({ unread_for_user:false }).eq('id', ticketId); t.unread_for_user = false; } catch (e) {} };
+        async function ntLoadThreadMessages(ticketId) { const el = document.getElementById('ntSupThread'); if (!el || !sb) return; const { data, error } = await sb.from('support_messages').select('*').eq('ticket_id', ticketId).order('created_at', { ascending:true }); if (error) { el.innerHTML = `<div style="color:var(--red-primary);font-size:12px;">${esc(error.message)}</div>`; return; } el.innerHTML = (data || []).map(m => { const isAdmin = m.sender_type === 'admin'; return `<div style="align-self:${isAdmin ? 'flex-start' : 'flex-end'};max-width:82%;padding:9px 12px;border-radius:12px;font-size:12.5px;background:${isAdmin ? 'var(--bg-muted)' : 'var(--green-primary)'};color:${isAdmin ? 'var(--text-primary)' : '#04160f'};"><div>${esc(m.body).replace(/\n/g, '<br>')}</div><div style="font-size:10px;opacity:.75;margin-top:4px;">${isAdmin ? 'Support' : 'You'} · ${new Date(m.created_at).toLocaleString()}</div></div>`; }).join('') || '<div style="text-align:center;color:var(--text-muted);font-size:12px;">No messages yet.</div>'; el.scrollTop = el.scrollHeight; }
+        window.ntSendReply = async function () { if (!ntCurrentTicket || !sb) return; const input = document.getElementById('ntSupReply'); const body = input?.value.trim(); if (!body) return; input.value = ''; const { error } = await sb.from('support_messages').insert({ ticket_id:ntCurrentTicket.id, sender_type:'user', sender_name:ntProfile?.username || ntUser.email, body }); if (error) return window.showToast(error.message, true); await ntLoadThreadMessages(ntCurrentTicket.id); };
+
+        (async function bootPatch() {
+            injectAuthExtras(); ntFetchCoinDeskNews(); setInterval(ntFetchCoinDeskNews, 60000); window.ntLoadAnalysts();
+            if (!sb) return;
+            if (window.location.hash.includes('access_token=')) { try { const { data } = await sb.auth.getSession(); if (data?.session) { if (window.location.hash.includes('type=recovery')) { history.replaceState(null, '', window.location.pathname); setTimeout(() => window.ntOpenResetView(), 300); return; } ntUser = data.session.user; ntProfile = await loadProfile(ntUser.id); syncProfileLabels(); subscribeUserProfile(); history.replaceState(null, '', window.location.pathname); window.showToast('✅ Email verified successfully!'); if (ntProfile?.kyc_status === 'none') window.ntOpenKycModal(); return; } } catch (e) {} }
+            if (new URLSearchParams(location.search).get('reset') === '1') { history.replaceState(null, '', location.pathname); window.ntOpenResetView(); return; }
+            try { const { data } = await sb.auth.getSession(); if (data?.session?.user) { ntUser = data.session.user; ntProfile = await loadProfile(ntUser.id); syncProfileLabels(); subscribeUserProfile(); } } catch (e) {}
+        })();
+    })();
+    </script>
+</body>
+</html>
